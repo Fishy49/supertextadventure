@@ -1,6 +1,6 @@
 <turbo-frame id="<%= @turbo_frame_id %>">
   <div class="mb-4">
-    <%= link_to "Back to tavern", tavern_path, class: "nav-link -ml-2" %>
+    <%= link_to "Back to tavern", tavern_path, class: "nav-link -ml-2", data: { "turbo-frame": "_top" } %>
   </div>
 
   <h1 class="title text-center mb-6">Edit game</h1>

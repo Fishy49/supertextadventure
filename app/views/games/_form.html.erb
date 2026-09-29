@@ -29,7 +29,7 @@
 
     <div>
       <%= form.label :game_type %>
-      <%= form.select :game_type, options_for_select(game_type_options, "freeform"), {}, {
+      <%= form.select :game_type, options_for_select(game_type_options, game.game_type || "freeform"), {}, {
         data: {
           game_form_target: "gameType",
           action: "change->game-form#toggleWorldSelector"
@@ -44,7 +44,7 @@
 
     <div>
       <%= form.label :status %>
-      <%= form.select :status, options_for_select(game_status_options, "closed") %>
+      <%= form.select :status, options_for_select(game_status_options, game.status || "closed") %>
     </div>
 
     <div style="display: none;">

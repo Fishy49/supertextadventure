@@ -1,10 +1,9 @@
-<p style="color: green"><%= notice %></p>
+<%= render(NoticeComponent.new(message: notice)) if notice %>
 
 <%= render @user %>
 
-<div>
-  <%= link_to "Edit this user", edit_user_path(@user) %> |
-  <%= link_to "Back to users", users_path %>
-
-  <%= button_to "Destroy this user", @user, method: :delete %>
+<div class="flex items-center gap-3">
+  <%= link_to "Edit this user", edit_user_path(@user), class: "button button-sm" %>
+  <%= link_to "Back to users", users_path, class: "button button-sm button-quiet" %>
+  <%= button_to "Destroy this user", @user, method: :delete, class: "button button-sm button-danger" %>
 </div>

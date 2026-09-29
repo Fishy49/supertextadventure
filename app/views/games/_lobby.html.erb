@@ -1,30 +1,27 @@
-<div class="m-2 p-3 border-2 border-solid border-terminal-green">
-  <h3 class="text-center text-xl"><%= @game.name %></h3>
-  <p class="text-center mt-2 mb-5"><%= @game.description %></p>
+<div class="card">
+  <h2 class="title-sm text-center"><%= @game.name %></h2>
+  <p class="text-center text-term-dim mt-2 mb-5"><%= @game.description %></p>
 
-  <p>Host: <strong><%= @game.host.username %></strong></p>
-  <p>Players: <strong><%= @game.game_users.count %> / <%= @game.max_players %></strong></p>
-  <p class="mb-2">Type: <strong><%= @game.game_type.titleize %></strong></p>
+  <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm mb-5">
+    <dt class="text-term-dim">Host</dt><dd><%= @game.host.username %></dd>
+    <dt class="text-term-dim">Players</dt><dd><%= @game.game_users.count %> of <%= @game.max_players %></dd>
+    <dt class="text-term-dim">Type</dt><dd><%= @game.game_type.titleize %></dd>
+  </dl>
 
   <% if @game.can_user_join?(current_user) %>
-    <h3 class="text-center">Join Game</h3>
-    <%= form_with(url: join_game_path(id: @game.uuid), method: :patch, data: { "turbo-frame": "_top" }) do |form| %>
+    <%= form_with(url: join_game_path(id: @game.uuid), method: :patch, class: "space-y-3", data: { "turbo-frame": "_top" }) do |form| %>
       <%= form.hidden_field :user_id, value: current_user.id %>
 
-      <div class="form-group">
-        <%= form.label :character_name, style: "display: block" %>
+      <div>
+        <%= form.label :character_name %>
         <%= form.text_field :character_name %>
       </div>
 
-      <div class="text-center w-full">
-        <%= form.submit class: "button w-full", value: "Join Table" %>
-      </div>
+      <%= form.submit class: "button button-primary w-full", value: "Join table" %>
     <% end %>
   <% elsif(@game.user_in_game?(current_user) || @game.host?(current_user)) %>
-    <div class="text-center w-full mt-5">
-      <%= link_to "Rejoin Game", game_path(id: @game.uuid), id: "game-join-element", class: "button w-full", data: { "turbo-frame": "_top", "uuid": @game.uuid } %>
-    </div>
+    <%= link_to "Rejoin game", game_path(id: @game.uuid), id: "game-join-element", class: "button button-primary w-full", data: { "turbo-frame": "_top", "uuid": @game.uuid } %>
   <% else %>
-    <p class="text-center"><strong>Ye mayn't join, m'lord.</strong></p>
+    <p class="text-center text-term-dim">Ye mayn't join, m'lord.</p>
   <% end %>
 </div>

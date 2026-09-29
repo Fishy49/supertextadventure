@@ -9,12 +9,12 @@ class HostTest < ApplicationSystemTestCase
 
   test "create a game via tavern" do
     visit tavern_url
-    click_on "Start a New Game"
+    click_on "Start a new game"
     assert_selector "input[name='game[name]']"
     fill_in "game[name]", with: "My New Game"
     select "Classic Mode", from: "game[game_type]"
     select "QA Test World", from: "game[world_id]"
-    click_on "Create Game"
+    click_on "Create game"
     assert_text "My New Game"
   end
 
@@ -44,7 +44,7 @@ class HostTest < ApplicationSystemTestCase
   test "mute all players" do
     visit game_url(id: games(:classic_open).uuid)
     click_on "Players"
-    click_on "Mute All"
-    assert_selector "input[value='Mute All']"
+    click_on "Mute all"
+    assert_selector "input[value='Mute all']"
   end
 end

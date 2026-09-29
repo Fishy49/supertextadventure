@@ -4,6 +4,6 @@
 	<% elsif @message.host_message? %>
 		<%= simple_format(@message.content) %>
 	<% elsif @message.player_message? %>
-		<%= @message.display_name %> /&gt; <%= @message.content %>
+		<span class="text-term-dim"><%= @message.display_name %></span> <span class="font-display text-lg leading-none">/&gt;</span> <%= @message.content %>
 	<% end %>
 </div>

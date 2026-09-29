@@ -20,9 +20,7 @@ export default class extends Controller {
   render(){
     this.tabTargets.forEach((tab) => {
       const active = tab.dataset.sidebarTabsNameParam === this.activeValue
-      tab.classList.toggle("border-terminal-green", active)
-      tab.classList.toggle("border-transparent", !active)
-      tab.classList.toggle("opacity-50", !active)
+      tab.classList.toggle("is-active", active)
       tab.setAttribute("aria-selected", active.toString())
     })
 

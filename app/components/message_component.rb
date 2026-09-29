@@ -8,11 +8,13 @@ class MessageComponent < ViewComponent::Base
     @user = current_user
   end
 
+  # The world narrates in the page's foreground; what a player typed is in
+  # the phosphor, like the prompt it was typed at.
   def container_classes
     classes(
       "game-message": true,
-      "text-bold": !@message.player_message? && @message.game_user&.user == @user,
-      "text-white host-message py-2 pl-5": @message.host_message? && !@message.event?
+      "player-message": @message.player_message?,
+      "host-message": @message.host_message? && !@message.event?
     )
   end
 end

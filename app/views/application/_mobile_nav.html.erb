@@ -1,16 +1,17 @@
 <%# Mobile nav drawer - slides up from bottom %>
 <div data-mobile-nav-target="drawer"
-     class="fixed inset-x-0 bottom-12 bg-stone-900 border-t-2 border-terminal-green z-40 translate-y-full transition-transform duration-300 md:hidden">
-  <nav class="flex flex-col p-4 gap-3">
-    <%= link_to "Tavern", tavern_path, class: "button text-center" %>
+     class="fixed inset-x-0 bottom-12 bg-term-panel border-t border-term-line z-40 translate-y-full transition-transform duration-300 md:hidden">
+  <nav class="flex flex-col p-4 gap-2">
     <% if logged_in? %>
-      <%= link_to "Tavern", games_path, class: "button text-center" %>
-      <%= link_to "About", "https://supertextadventure.com", class: "button text-center" %>
-      <%= link_to "Logout", logout_path, class: "button text-center" %>
+      <%= link_to "Tavern", games_path, class: "button" %>
       <% if current_user.is_owner? %>
-        <%= link_to "Invites", setup_tokens_path, class: "button text-center" %>
-        <%= link_to "Worlds", worlds_path, class: "button text-center" %>
+        <%= link_to "Invites", setup_tokens_path, class: "button" %>
+        <%= link_to "Worlds", worlds_path, class: "button" %>
       <% end %>
+      <%= link_to "About", "https://supertextadventure.com", class: "button" %>
+      <%= link_to "Logout", logout_path, class: "button button-quiet" %>
+    <% else %>
+      <%= link_to "Login", root_path, class: "button" %>
     <% end %>
   </nav>
 </div>
@@ -22,19 +23,21 @@
      data-action="click->mobile-nav#closeSidebar"></div>
 
 <%# Mobile bottom bar %>
-<div class="fixed inset-x-0 bottom-0 h-12 bg-stone-900 border-t-2 border-terminal-green flex items-center justify-between px-4 z-50 md:hidden"
+<div class="fixed inset-x-0 bottom-0 h-12 bg-term-panel border-t border-term-line flex items-center justify-between px-3 z-50 md:hidden"
      data-controller="mobile-nav">
   <button type="button"
           id="mobile-drawer-btn"
-          class="button text-sm px-3 py-1"
+          class="button button-sm"
+          aria-label="Menu"
           data-action="click->mobile-nav#toggleDrawer">
     [=]
   </button>
-  <span class="text-sm font-bold">SuperTextAdventure</span>
+  <span class="font-display text-xl text-term-accent leading-none">SuperTextAdventure</span>
   <% if local_assigns.fetch(:show_sidebar_toggle, true) %>
     <button type="button"
             id="mobile-sidebar-btn"
-            class="button text-sm px-3 py-1"
+            class="button button-sm"
+            aria-label="Game panel"
             data-action="click->mobile-nav#toggleSidebar">
       [i]
     </button>

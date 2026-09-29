@@ -60,7 +60,7 @@ module QaWorld
         # Sidebar defaults to the Inventory tab and the empty inventory is visible.
         assert_button "Inventory"
         assert_button "Players"
-        within("[id^='player_inventory_']") { assert_text "(empty)" }
+        within("[id^='player_inventory_']") { assert_text "Nothing yet" }
 
         # Inventory shortcut shows the client-only hint and clears on next command.
         cmd "i"
@@ -167,7 +167,7 @@ module QaWorld
         # Resolve the roll (outcome varies - DC 12 on d20)
         cmd "roll"
         assert_text(/Success!|Failed\./)
-        assert_text "TOTAL:"
+        assert_text "Total"
       end
 
       # ─── Phase 6: Navigation ──────────────────────────────────────

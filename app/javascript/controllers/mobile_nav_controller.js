@@ -42,7 +42,7 @@ export default class extends Controller {
     if (!sidebarPanel || !sidebarPanel.classList.contains("hidden")) return
 
     sidebarPanel.classList.remove("hidden")
-    sidebarPanel.classList.add("fixed", "inset-y-0", "right-0", "w-3/4", "z-30", "bg-stone-800",
+    sidebarPanel.classList.add("fixed", "inset-y-0", "right-0", "w-3/4", "z-30", "bg-term-panel",
       "overflow-y-auto", "px-3", "transition-transform", "duration-300")
 
     const backdrop = this.backdrop
@@ -64,7 +64,7 @@ export default class extends Controller {
 
     sidebarPanel.classList.add("hidden")
     sidebarPanel.classList.remove("fixed", "inset-y-0", "right-0", "w-3/4", "z-30",
-      "bg-stone-800", "overflow-y-auto", "px-3", "transition-transform", "duration-300")
+      "bg-term-panel", "overflow-y-auto", "px-3", "transition-transform", "duration-300")
 
     const backdrop = this.backdrop
     if (backdrop) backdrop.classList.add("hidden")
@@ -87,16 +87,16 @@ export default class extends Controller {
     const drawerBtn = document.getElementById("mobile-drawer-btn")
     if (drawerBtn && drawer) {
       const drawerOpen = !drawer.classList.contains("translate-y-full")
-      drawerBtn.classList.toggle("bg-terminal-green", drawerOpen)
-      drawerBtn.classList.toggle("text-stone-800", drawerOpen)
+      drawerBtn.classList.toggle("bg-term-accent", drawerOpen)
+      drawerBtn.classList.toggle("text-term-bg", drawerOpen)
     }
 
     const sidebarPanel = document.getElementById("sidebar-panel")
     const sidebarBtn = document.getElementById("mobile-sidebar-btn")
     if (sidebarBtn && sidebarPanel) {
       const sidebarOpen = !sidebarPanel.classList.contains("hidden")
-      sidebarBtn.classList.toggle("bg-terminal-green", sidebarOpen)
-      sidebarBtn.classList.toggle("text-stone-800", sidebarOpen)
+      sidebarBtn.classList.toggle("bg-term-accent", sidebarOpen)
+      sidebarBtn.classList.toggle("text-term-bg", sidebarOpen)
     }
   }
 }

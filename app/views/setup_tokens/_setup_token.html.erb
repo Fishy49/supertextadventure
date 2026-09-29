@@ -1,17 +1,13 @@
-<div class="w-full border-b-2 border-terminal-green flex items-center py-5 gap-5" id="<%= dom_id(token) %>">
+<div class="flex items-center gap-4 py-4 border-b border-term-line" id="<%= dom_id(token) %>">
   <% if token.active? %>
-    <div class="whitespace-nowrap"><span class="text-sm"><%= user_activation_url(code: token.uuid) %></span></div>
-    <div>
-      <div class="button" data-controller="copy" data-copy-text-value="<%= user_activation_url(code: token.uuid) %>" data-action="click->copy#to_clipboard">Copy</div>
-    </div>
-    <div>
-      <%= form_with(url: setup_token_path(id: token), method: :delete) do |f| %>
-        <%= f.submit class: "button", value: "Delete" %>
-      <% end %>
-    </div>
+    <div class="min-w-0 flex-1 text-sm text-term-fg break-all"><%= user_activation_url(code: token.uuid) %></div>
+    <button type="button" class="button button-sm" data-controller="copy" data-copy-text-value="<%= user_activation_url(code: token.uuid) %>" data-action="click->copy#to_clipboard">Copy</button>
+    <%= form_with(url: setup_token_path(id: token), method: :delete) do |f| %>
+      <%= f.submit "Delete", class: "button button-sm button-danger" %>
+    <% end %>
   <% else %>
-    <div class="text-center w-full">
-      Token redeemed by user "<span class="underline font-bold"><%= token.user.username %></span>" on <%= token.updated_at.strftime("%m/%d/%Y") %> at <%= token.updated_at.strftime("%I:%M%p") %>
+    <div class="text-sm text-term-dim">
+      Redeemed by <span class="text-term-fg"><%= token.user.username %></span> on <%= token.updated_at.strftime("%m/%d/%Y") %> at <%= token.updated_at.strftime("%I:%M%p") %>
     </div>
   <% end %>
 </div>

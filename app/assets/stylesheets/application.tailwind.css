@@ -3,47 +3,115 @@
 @tailwind utilities;
 @import '@savvywombat/tailwindcss-grid-areas';
 
+/* The palette. One phosphor green, reserved for what the player does or can do
+   (the prompt, typed commands, links, buttons, focus). The world speaks in pale
+   sage. Amber marks events: dice, damage, notices. Everything else is quiet. */
+:root {
+  --bg: #191a16;
+  --panel: #20211c;
+  --panel-2: #2a2b25;
+  --line: #34362e;
+  --line-strong: #4a4d41;
+  --fg: #d5dbc5;
+  --fg-dim: #8b9380;
+  --accent: #8fe86b;
+  --accent-dim: #5f9d48;
+  --accent-bright: #b5f5a0;
+  --accent-soft: rgba(143, 232, 107, 0.12);
+  --amber: #e8c46a;
+  --danger: #ff7b6b;
+  --info: #7cc4ff;
+  color-scheme: dark;
+}
+
 @layer base {
   html {
-    font-family: 'VT323', monospace;
+    @apply bg-term-bg text-term-fg;
+    font-family: theme('fontFamily.mono');
+  }
+
+  body {
+    @apply text-base;
+  }
+
+  h1, h2 {
+    @apply font-display font-normal;
+  }
+
+  a {
+    @apply text-term-accent;
+  }
+
+  strong, b {
+    @apply font-semibold text-term-fg;
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation: none !important;
+      transition: none !important;
+    }
   }
 
   div[contenteditable="true"] br {
-      display: none;
+    display: none;
+  }
+
+  label {
+    @apply block text-sm text-term-dim mb-1;
   }
 
   [multiple], [type=date], [type=datetime-local], [type=email], [type=month], [type=number], [type=password], [type=search], [type=tel], [type=text], [type=time], [type=url], [type=week], select, textarea {
-    background-color: transparent;
-    color: #8fe86b;
+    @apply w-full bg-term-panel text-term-fg border border-term-line rounded-sm px-3 py-2 text-base;
     outline: none;
-    font-size: 1em;
-    width: 100%;
-    border: solid 1px #8fe86b;
-    height: 44px;
-  }
-
-  [multiple]:focus, [type=date]:focus, [type=datetime-local]:focus, [type=email]:focus, [type=month]:focus, [type=number]:focus, [type=password]:focus, [type=search]:focus, [type=tel]:focus, [type=text]:focus, [type=time]:focus, [type=url]:focus, [type=week]:focus, select:focus, textarea:focus {
-    outline: none;
-    border: solid 2px #8fe86b;
+    height: auto;
     box-shadow: none;
   }
 
-  select option {
-    background: #000;
+  [multiple]:focus, [type=date]:focus, [type=datetime-local]:focus, [type=email]:focus, [type=month]:focus, [type=number]:focus, [type=password]:focus, [type=search]:focus, [type=tel]:focus, [type=text]:focus, [type=time]:focus, [type=url]:focus, [type=week]:focus, select:focus, textarea:focus {
+    @apply border-term-accent-dim;
+    outline: none;
+    box-shadow: none;
   }
 
-  /* From https://grid.layoutit.com/?id=0CRgQUm */
+  ::placeholder {
+    color: var(--fg-dim);
+    opacity: 1;
+  }
+
+  select option {
+    background: var(--panel);
+  }
+
+  [type=checkbox] {
+    @apply w-4 h-4 bg-term-panel border border-term-line-strong rounded-sm text-term-accent;
+  }
+
+  [type=checkbox]:focus {
+    box-shadow: none;
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* The play screen: header, then the transcript with the sidebar beside it,
+     the prompt under the transcript, and the footer across the bottom. */
   .grid-areas-layout {
-    grid-template-columns: 1fr 1fr 1fr;
-    grid-template-rows: 0.3fr 1.7fr 1fr 1fr 2fr 0.7fr 0.3fr;
+    grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
     grid-template-areas:
-      "header header header"
-      "message-container message-container sidebar"
-      "message-container message-container sidebar"
-      "message-container message-container sidebar"
-      "message-container message-container sidebar"
-      "message-form message-form sidebar"
-      "footer footer footer";
+      "header header"
+      "message-container sidebar"
+      "message-form sidebar"
+      "footer footer";
   }
   .grid-in-header { grid-area: header; }
   .grid-in-message-container { grid-area: message-container; }
@@ -62,34 +130,196 @@
 }
 
 @layer utilities {
-  .terminal-scrollbars::-webkit-scrollbar-track {
-    -webkit-box-shadow: inset 0 0 6px rgba(0,0,0,0.3);
-    background-color: #353638;
+  .terminal-scrollbars {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
   }
-
   .terminal-scrollbars::-webkit-scrollbar {
-    width: 12px;
-    background-color: #7b7b7b;
+    width: 10px;
+    height: 10px;
+    background: transparent;
   }
-
   .terminal-scrollbars::-webkit-scrollbar-thumb {
-    -webkit-box-shadow: inset 0 0 6px rgba(0,0,0,.3);
-    background-color: #47474a;
+    background: var(--line-strong);
+    border: 3px solid var(--bg);
+    border-radius: 5px;
+  }
+  .terminal-scrollbars::-webkit-scrollbar-track {
+    background: transparent;
   }
 }
 
 @layer components {
+  /* Buttons are outlined in the phosphor and fill on hover. Sentence case:
+     even Zork did not shout. */
   .button {
-    @apply px-[10px] py-[2px] font-bold border-solid border-2 border-terminal-green text-terminal-green inline-block uppercase cursor-pointer active:text-stone-800 active:bg-terminal-green focus-visible:text-stone-800 focus-visible:bg-terminal-green focus-visible:outline-none;
+    @apply inline-flex items-center justify-center gap-2 px-3 py-1.5 text-sm leading-tight rounded-sm border border-term-accent-dim text-term-accent bg-transparent cursor-pointer whitespace-nowrap no-underline transition-colors duration-100 active:bg-term-accent active:text-term-bg focus-visible:bg-term-accent focus-visible:text-term-bg focus-visible:outline-none;
+  }
+  @media (hover: hover) {
+    .button:hover {
+      @apply bg-term-accent text-term-bg;
+    }
+  }
+  .button-primary {
+    @apply bg-term-accent text-term-bg border-term-accent font-semibold;
+  }
+  @media (hover: hover) {
+    .button-primary:hover {
+      @apply bg-term-accent-bright border-term-accent-bright;
+    }
+  }
+  .button-quiet {
+    @apply border-transparent text-term-dim;
+  }
+  @media (hover: hover) {
+    .button-quiet:hover {
+      @apply bg-term-raised text-term-fg;
+    }
+  }
+  .button-danger {
+    @apply border-term-danger text-term-danger;
+  }
+  @media (hover: hover) {
+    .button-danger:hover {
+      @apply bg-term-danger text-term-bg;
+    }
+  }
+  .button-danger:active, .button-danger:focus-visible {
+    @apply bg-term-danger text-term-bg;
+  }
+  .button-sm {
+    @apply px-2 py-0.5 text-xs;
+  }
+  .button-lg {
+    @apply px-5 py-2 text-base;
   }
 
+  /* Header and footer navigation: quiet text, the current page underlined in phosphor. */
+  .nav-link {
+    @apply inline-flex items-center gap-1 px-2 py-1 text-sm text-term-dim no-underline rounded-sm;
+  }
   @media (hover: hover) {
-    .button {
-      @apply hover:text-stone-800 hover:bg-terminal-green;
+    .nav-link:hover {
+      @apply text-term-fg bg-term-raised;
     }
+  }
+  .nav-link.is-current {
+    @apply text-term-accent underline decoration-2 underline-offset-4;
   }
 
   .input {
-    @apply p-[5px] text-lg bg-stone-800 outline-none focus:outline-none focus-visible:outline-none focus:border-terminal-green placeholder:text-terminal-green placeholder:opacity-[0.5] ring-transparent focus:ring-transparent focus-visible:ring-transparent;
+    @apply w-full bg-term-panel text-term-fg border border-term-line rounded-sm px-3 py-2 text-base focus:border-term-accent-dim focus:outline-none focus:ring-0 placeholder:text-term-dim;
+  }
+
+  .card {
+    @apply border border-term-line bg-term-panel rounded-sm p-4;
+  }
+  .card-link {
+    @apply transition-colors duration-100;
+  }
+  @media (hover: hover) {
+    .card-link:hover {
+      @apply border-term-line-strong bg-term-raised;
+    }
+  }
+
+  /* Titles are the machine's voice: VT323, larger, no weight games. */
+  .title {
+    @apply font-display text-4xl leading-none text-term-fg;
+  }
+  .title-sm {
+    @apply font-display text-2xl leading-none text-term-fg;
+  }
+  .lede {
+    @apply text-sm text-term-dim;
+  }
+
+  .brand {
+    @apply font-display text-2xl leading-none text-term-accent no-underline whitespace-nowrap;
+  }
+  .brand .cursor {
+    @apply inline-block bg-term-accent align-[-0.1em] ml-0.5 animate-blink;
+    width: 0.5em;
+    height: 0.85em;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1.5 text-xs text-term-dim border border-term-line rounded-full px-2 py-0.5 whitespace-nowrap;
+  }
+  .dot {
+    @apply inline-block w-2 h-2 rounded-full;
+  }
+
+  .notice {
+    @apply border border-term-amber text-term-amber rounded-sm px-3 py-2 my-3 text-sm text-center;
+  }
+
+  .rule {
+    @apply border-t border-term-line;
+  }
+
+  /* Section labels inside the sidebar: small, dim, sentence case. */
+  .section-label {
+    @apply text-xs text-term-dim mb-2;
+  }
+
+  .tab {
+    @apply py-2 text-sm text-term-dim bg-transparent border-b-2 border-transparent cursor-pointer -mb-px;
+  }
+  .tab.is-active {
+    @apply text-term-fg border-term-accent;
+  }
+
+  /* ASCII art keeps the phosphor; it is the one place the glow is the point. */
+  .ascii {
+    @apply text-term-accent;
+  }
+  /* Decorative art beside a form should not compete with the form. */
+  .ascii-quiet .ascii {
+    @apply text-term-accent-dim opacity-60;
+  }
+
+  /* The transcript. The world narrates in sage; what you typed is in phosphor. */
+  .game-message {
+    @apply py-1;
+  }
+  .host-message {
+    @apply text-term-fg;
+  }
+  .host-message p {
+    @apply mb-2 last:mb-0;
+  }
+  .player-message {
+    @apply text-term-accent;
+  }
+  .client-message {
+    @apply text-term-dim italic;
+  }
+  .event-message {
+    @apply border border-term-amber text-term-amber rounded-sm;
+  }
+
+  /* The prompt line. */
+  .prompt {
+    @apply font-display text-xl leading-none text-term-accent whitespace-nowrap;
+  }
+  .prompt::after {
+    content: '/>';
+  }
+  .terminal-input {
+    @apply inline-block min-w-[5px] max-w-full relative outline-none align-baseline caret-transparent text-term-accent;
+  }
+  .terminal-input::after {
+    content: '';
+    @apply absolute hidden w-[9px] h-[1.1em] bg-term-accent align-bottom -bottom-[0.15em] animate-blink;
+  }
+  .terminal-input:focus::after {
+    @apply inline-block;
+  }
+  .terminal-error {
+    @apply w-full text-term-amber text-sm mb-1;
+  }
+  .terminal-error::before {
+    content: 'Syntax error: ';
   }
 }

@@ -6,7 +6,7 @@ class ClassicGameTest < ApplicationSystemTestCase
   test "debug mode loads" do
     visit dev_game_path
     assert_current_path(%r{/games/})
-    assert_text "[ DEV ]"
+    assert_text "Reset game"
   end
 
   test "initial room description" do
@@ -37,8 +37,8 @@ class ClassicGameTest < ApplicationSystemTestCase
 
   test "reset game" do
     visit dev_game_path
-    assert_text "[ DEV ]"
-    click_on "Reset Game"
+    assert_text "Reset game"
+    click_on "Reset game"
     # Reset redirects to dev_game_path which then redirects to the new game page
     assert_current_path(%r{/games/})
     assert_text "Town Square"
@@ -50,7 +50,7 @@ class ClassicGameTest < ApplicationSystemTestCase
     assert_selector "[id^='player_inventory_']"
     assert_button "Inventory"
     within("[id^='player_inventory_']") do
-      assert_text "(empty)"
+      assert_text "Nothing yet"
     end
   end
 
@@ -66,7 +66,7 @@ class ClassicGameTest < ApplicationSystemTestCase
 
     find(".terminal-input").send_keys("drop key", :return)
     within("[id^='player_inventory_']") do
-      assert_text "(empty)"
+      assert_text "Nothing yet"
       assert_no_text "Rusty Key"
     end
   end

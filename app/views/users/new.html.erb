@@ -1,11 +1,10 @@
-<div class="text-center">
+<div class="text-center mb-6">
   <%= ascii("castle") %>
+  <% unless @user&.errors.any? %>
+    <p class="lede mt-4">Register for possible adventure</p>
+  <% end %>
 </div>
 
-<% unless @user&.errors.any? %>
-  <p class="text-center mb-4">Register for Possible Adventure</p>
-<% end %>
-
-<div class="border-2 border-terminal-green border-dashed p-4">
+<div class="card">
   <%= render 'form', user: @user %>
 </div>

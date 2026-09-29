@@ -1,43 +1,47 @@
-<%= tag.li id: dom_id(game_user), class: classes("mb-5 leading-3 whitespace-nowrap game-user", "cursor-pointer": for_host), data: { controller: "game-user", action: "click->game-user#health_form", "game-user-muted-value": !game_user.can_message, "game-user-id-value": game_user.id } do %>
-	<span class="<%= classes("opacity-50": !game_user.can_message) %>"><%= game_user.character_name %></span>
-	<% if game_user.game.enable_hp? %>
-		<span class="font-medium text-sm nowr">(<%= game_user.current_health %>/<%= game_user.max_health %>)</span><br>
-		<% if game_user.game.classic? %>
-			<% room_id = game_user.game.player_state(game_user.user_id)["current_room"] %>
-			<% room_name = game_user.game.world_snapshot.dig("rooms", room_id, "name") %>
-			<% if room_name %>
-				<span class="text-xs ml-10 opacity-70"><%= room_name %></span><br>
-			<% end %>
-		<% end %>
-		<% if game_user.game.game_users.count > 1 && game_user.active_at.present? %>
-			<span class="text-xs font-italic ml-10">Active <%= time_ago_in_words(game_user.active_at) %> ago</span>
-		<% end %>
-		<% if for_host %>
-			<div class="fixed inset-0 z-10 overflow-y-auto bg-stone-800 bg-opacity-25 hidden" data-game-user-target="healthForm">
-				<div class="flex min-h-full items-end justify-center sm:items-center">
-					<%= form_with(model: game_user, url: game_user_path(id: game_user), method: :patch, class: "bg-stone-900 shadow-[-20px_25px_0px_0px_#000000] border-terminal-green border-dashed border-2 p-5", data: { "turbo-frame": "player" }) do |form| %>
-					  <div class="mb-3">
-					    <%= form.label :heal, class: "block uppercase mb-3", min: 0 %>
-					    <%= form.number_field :heal %>
-					  </div>
+<%= tag.li id: dom_id(game_user), class: classes("mb-3 px-2 py-1 rounded-sm game-user", "cursor-pointer hover:bg-term-raised": for_host), data: { controller: "game-user", action: "click->game-user#health_form", "game-user-muted-value": !game_user.can_message, "game-user-id-value": game_user.id } do %>
+  <div class="flex items-baseline justify-between gap-2">
+    <span class="<%= classes("text-term-dim line-through": !game_user.can_message) %>"><%= game_user.character_name %></span>
+    <% if game_user.game.enable_hp? %>
+      <span class="text-sm text-term-dim whitespace-nowrap"><%= game_user.current_health %>/<%= game_user.max_health %> hp</span>
+    <% end %>
+  </div>
+  <% if game_user.game.classic? %>
+    <% room_id = game_user.game.player_state(game_user.user_id)["current_room"] %>
+    <% room_name = game_user.game.world_snapshot.dig("rooms", room_id, "name") %>
+    <% if room_name %>
+      <div class="text-xs text-term-dim"><%= room_name %></div>
+    <% end %>
+  <% end %>
+  <% if game_user.game.game_users.count > 1 && game_user.active_at.present? %>
+    <div class="text-xs text-term-dim">Active <%= time_ago_in_words(game_user.active_at) %> ago</div>
+  <% end %>
+  <% if game_user.game.enable_hp? && for_host %>
+    <div class="fixed inset-0 z-10 overflow-y-auto bg-black/60 hidden" data-game-user-target="healthForm">
+      <div class="flex min-h-full items-end justify-center sm:items-center p-4">
+        <%= form_with(model: game_user, url: game_user_path(id: game_user), method: :patch, class: "card w-full max-w-sm space-y-3", data: { "turbo-frame": "player" }) do |form| %>
+          <h3 class="font-display text-2xl leading-none mb-2"><%= game_user.character_name %></h3>
 
-					  <div class="mb-3">
-					    <%= form.label :damage, class: "block uppercase mb-3", min: 0 %>
-					    <%= form.number_field :damage %>
-					  </div>
+          <div>
+            <%= form.label :heal %>
+            <%= form.number_field :heal, min: 0 %>
+          </div>
 
-					  <div class="mb-3">
-					  	<label for="can_message">Mute</label>
-					    <%= form.check_box :can_message, { checked: !game_user.can_message }, false, true %>
-					  </div>
+          <div>
+            <%= form.label :damage %>
+            <%= form.number_field :damage, min: 0 %>
+          </div>
 
-					  <div class="grid grid-cols-2 mt-5">
-					    <%= form.submit class: "button p-3", value: "APPLY" %>
-					    <button class="button border-red-500 text-red-500 hover:text-red-100 hover:border-red-900 hover:bg-red-900 p-3" data-action="click->game-user#close_health_form" type="button">Cancel</button>
-					  </div>
-					<% end %>
-				</div>
-			</div>
-		<% end %>
-	<% end %>
+          <div class="flex items-center gap-2">
+            <%= form.check_box :can_message, { checked: !game_user.can_message }, false, true %>
+            <label for="game_user_can_message" class="mb-0">Muted</label>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-2">
+            <%= form.submit class: "button button-primary", value: "Apply" %>
+            <button class="button button-quiet" data-action="click->game-user#close_health_form" type="button">Cancel</button>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
 <% end %>

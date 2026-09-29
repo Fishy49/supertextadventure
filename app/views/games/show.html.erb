@@ -9,7 +9,7 @@
   <%= turbo_stream_from(@game, :players) %>
 <% end %>
 
-<div id="message-content-wrapper" class="invisible">
+<div id="message-content-wrapper" class="invisible max-w-3xl">
   <%= render "/messages/pager", game: @game, pagy: @pagy %>
 
   <div id="game-messages" class="relative">
@@ -26,7 +26,7 @@
 <% end %>
 
 <% content_for :sidebar do %>
-  <h3 class="text-center mb-2"><strong><%= @game.name %></strong></h3>
+  <h2 class="title-sm text-center mb-3"><%= @game.name %></h2>
 
   <div class="mb-5">
     <%= render "current_context", game: @game %>
@@ -35,15 +35,15 @@
   <% show_inventory_tab = @game.classic? && @game.game_user(current_user).present? %>
   <% if show_inventory_tab %>
     <div data-controller="sidebar-tabs" data-sidebar-tabs-active-value="inventory">
-      <div class="grid grid-cols-2 mb-3 border-b border-dashed border-terminal-green" role="tablist">
+      <div class="grid grid-cols-2 mb-3 border-b border-term-line" role="tablist">
         <button type="button"
-                class="py-2 font-bold uppercase text-terminal-green border-b-2 -mb-px bg-transparent cursor-pointer"
+                class="tab"
                 role="tab"
                 data-sidebar-tabs-target="tab"
                 data-sidebar-tabs-name-param="inventory"
                 data-action="click->sidebar-tabs#switch">Inventory</button>
         <button type="button"
-                class="py-2 font-bold uppercase text-terminal-green border-b-2 -mb-px bg-transparent cursor-pointer"
+                class="tab"
                 role="tab"
                 data-sidebar-tabs-target="tab"
                 data-sidebar-tabs-name-param="players"
@@ -56,14 +56,14 @@
 
       <div data-sidebar-tabs-target="panel" data-sidebar-tabs-name="players" role="tabpanel" class="hidden">
         <% if @game.host?(current_user) %>
-          <div class="grid grid-cols-2 mb-3">
+          <div class="grid grid-cols-2 gap-2 mb-3">
             <%= form_with(scope: :game_user, url: game_users_mute_or_unmute_path(game_id: @game.id), method: :patch) do |form| %>
               <%= form.hidden_field :can_message, value: false %>
-              <%= form.submit class: "button w-full text-sm", value: "Mute All" %>
+              <%= form.submit class: "button button-sm w-full", value: "Mute all" %>
             <% end %>
             <%= form_with(scope: :game_user, url: game_users_mute_or_unmute_path(game_id: @game.id), method: :patch) do |form| %>
               <%= form.hidden_field :can_message, value: true %>
-              <%= form.submit class: "button w-full text-sm", value: "Unmute All" %>
+              <%= form.submit class: "button button-sm w-full", value: "Unmute all" %>
             <% end %>
           </div>
         <% end %>
@@ -71,16 +71,16 @@
       </div>
     </div>
   <% else %>
-    <h4 class="text-center mb-0 mt-3">PLAYERS</h4>
+    <h4 class="section-label mt-3">Players</h4>
     <% if @game.host?(current_user) %>
-      <div class="grid grid-cols-2 mb-3">
+      <div class="grid grid-cols-2 gap-2 mb-3">
         <%= form_with(scope: :game_user, url: game_users_mute_or_unmute_path(game_id: @game.id), method: :patch) do |form| %>
           <%= form.hidden_field :can_message, value: false %>
-          <%= form.submit class: "button w-full text-sm", value: "Mute All" %>
+          <%= form.submit class: "button button-sm w-full", value: "Mute all" %>
         <% end %>
         <%= form_with(scope: :game_user, url: game_users_mute_or_unmute_path(game_id: @game.id), method: :patch) do |form| %>
           <%= form.hidden_field :can_message, value: true %>
-          <%= form.submit class: "button w-full text-sm", value: "Unmute All" %>
+          <%= form.submit class: "button button-sm w-full", value: "Unmute all" %>
         <% end %>
       </div>
     <% end %>
@@ -89,48 +89,47 @@
 <% end %>
 
 <% content_for :loading_modal do %>
-  <%= render "/shared/loading_modal", options: { id: "loading-modal" } do %>
-    <h3 class="text-lg text-center font-medium leading-6 text-terminal-green" ><%= loading_message %><div class="animate-spin inline-block ml-3">|</div></h3>
-  <% end %>
+  <%= render "/shared/loading_modal", options: { id: "loading-modal" } %>
 
   <% if Rails.env.development? || Rails.env.test? %>
     <div data-controller="game-state-debugger" data-game-state-debugger-game-id-value="<%= @game.uuid %>">
       <!-- Floating debug button -->
       <button
         type="button"
-        class="fixed bottom-16 md:bottom-5 right-5 w-12 h-12 rounded-full bg-stone-900 border-2 border-terminal-green text-terminal-green flex items-center justify-center font-mono font-bold text-lg hover:bg-terminal-green hover:text-stone-900 transition-all duration-200 shadow-lg z-[9998] nowrap"
+        class="fixed bottom-28 md:bottom-12 right-5 w-10 h-10 rounded-full bg-term-panel border border-term-line-strong text-term-dim flex items-center justify-center text-base hover:text-term-accent hover:border-term-accent transition-colors z-[9998]"
         data-action="click->game-state-debugger#toggle"
-        title="Debug Game State">
+        title="Debug game state">
         <span>{}</span>
       </button>
 
       <!-- Slide-out panel -->
       <div
         data-game-state-debugger-target="panel"
-        class="fixed top-0 right-0 w-3/4 h-screen bg-stone-800 border-l-2 border-terminal-green flex flex-col z-[9999] shadow-2xl transition-transform duration-300 translate-x-full">
+        class="fixed top-0 right-0 w-3/4 h-screen bg-term-bg border-l border-term-line flex flex-col z-[9999] shadow-2xl transition-transform duration-300 translate-x-full">
         <!-- Header -->
-        <div class="flex justify-between items-center p-4 bg-stone-900 border-b-2 border-terminal-green">
-          <h3 class="text-terminal-green font-mono font-bold text-xl uppercase m-0">Game State JSON</h3>
+        <div class="flex justify-between items-center px-4 py-3 bg-term-panel border-b border-term-line">
+          <h3 class="font-display text-2xl leading-none text-term-fg m-0">Game state JSON</h3>
           <button
             type="button"
-            class="bg-transparent border-0 text-terminal-green text-3xl cursor-pointer leading-none p-0 w-8 h-8 hover:text-red-500 font-bold"
-            data-action="click->game-state-debugger#close">×</button>
+            class="bg-transparent border-0 text-term-dim text-2xl cursor-pointer leading-none p-0 w-8 h-8 hover:text-term-danger"
+            aria-label="Close"
+            data-action="click->game-state-debugger#close">&times;</button>
         </div>
 
         <!-- Editor -->
-        <div data-game-state-debugger-target="editor" class="flex-1 overflow-auto bg-stone-800"></div>
+        <div data-game-state-debugger-target="editor" class="flex-1 overflow-auto bg-term-bg"></div>
 
         <!-- Footer -->
-        <div class="flex gap-2 p-4 bg-stone-900 border-t-2 border-terminal-green">
+        <div class="flex gap-2 px-4 py-3 bg-term-panel border-t border-term-line">
           <button
             type="button"
-            class="button flex-1 m-0 bg-stone-800 text-terminal-green border border-terminal-green font-mono font-bold hover:bg-terminal-green hover:text-stone-900"
+            class="button button-primary flex-1"
             data-action="click->game-state-debugger#save">
-            Save & Reload
+            Save and reload
           </button>
           <button
             type="button"
-            class="button flex-1 m-0 bg-stone-800 text-terminal-green border border-terminal-green font-mono font-bold hover:bg-terminal-green hover:text-stone-900"
+            class="button button-quiet flex-1"
             data-action="click->game-state-debugger#close">
             Cancel
           </button>

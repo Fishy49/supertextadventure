@@ -1,10 +1,10 @@
 <div data-controller="game-form">
-  <%= form_with(model: game, data: { "turbo-frame": "_top" }) do |form| %>
+  <%= form_with(model: game, class: "space-y-4", data: { "turbo-frame": "_top" }) do |form| %>
     <%= form.hidden_field :created_by %>
     <% if game.errors.any? %>
-      <div style="color: red">
-        <h2><%= pluralize(game.errors.count, "error") %> prohibited this game from being saved:</h2>
-        <ul>
+      <div class="border border-term-danger text-term-danger rounded-sm px-3 py-2 text-sm">
+        <p class="mb-1"><%= pluralize(game.errors.count, "problem") %> kept this game from being saved:</p>
+        <ul class="list-disc list-inside">
           <% game.errors.each do |error| %>
             <li><%= error.full_message %></li>
           <% end %>
@@ -12,23 +12,23 @@
       </div>
     <% end %>
 
-    <div class="form-group">
-      <%= form.label :name, style: "display: block" %>
+    <div>
+      <%= form.label :name %>
       <%= form.text_field :name %>
     </div>
 
-    <div class="form-group">
-      <%= form.label :description, style: "display: block" %>
-      <%= form.text_area :description %>
+    <div>
+      <%= form.label :description %>
+      <%= form.text_area :description, rows: 3 %>
     </div>
 
-    <div class="form-group">
-      <%= form.label :host_display_name, style: "display: block" %>
+    <div>
+      <%= form.label :host_display_name %>
       <%= form.text_field :host_display_name, value: game.host_display_name || "Game Master" %>
     </div>
 
-    <div class="form-group">
-      <%= form.label :game_type, style: "display: block" %>
+    <div>
+      <%= form.label :game_type %>
       <%= form.select :game_type, options_for_select(game_type_options, "freeform"), {}, {
         data: {
           game_form_target: "gameType",
@@ -37,42 +37,40 @@
       } %>
     </div>
 
-    <div class="form-group" style="display: none;" data-game-form-target="worldSelector">
-      <%= form.label :world_id, "Select World", style: "display: block" %>
+    <div style="display: none;" data-game-form-target="worldSelector">
+      <%= form.label :world_id, "World" %>
       <%= form.select :world_id, options_for_select(world_options, game.world_id), { include_blank: "Choose a world..." } %>
     </div>
 
-    <div class="form-group">
-      <%= form.label :status, style: "display: block" %>
+    <div>
+      <%= form.label :status %>
       <%= form.select :status, options_for_select(game_status_options, "closed") %>
     </div>
 
-  <div class="form-group" style="display: none;">
-    <%= form.label :is_friends_only do %>
-      Friends Only?
-    <% end %>
-    <%= form.check_box :is_friends_only %>
-  </div>
+    <div style="display: none;">
+      <%= form.label :is_friends_only, "Friends only" %>
+      <%= form.check_box :is_friends_only %>
+    </div>
 
-  <div class="form-group">
-    <%= form.label :enable_hp do %>
-      Enable HP
-    <% end %>
-    <%= form.check_box :enable_hp %>
-  </div>
+    <div class="flex items-center gap-2">
+      <%= form.check_box :enable_hp %>
+      <%= form.label :enable_hp, "Track hit points", class: "mb-0" %>
+    </div>
 
-  <div class="form-group">
-    <%= form.label :starting_hp, style: "display: block" %>
-    <%= form.number_field :starting_hp, { value: (game.starting_hp || 10), min: 1 } %>
-  </div>
+    <div class="grid grid-cols-2 gap-4">
+      <div>
+        <%= form.label :starting_hp, "Starting hit points" %>
+        <%= form.number_field :starting_hp, { value: (game.starting_hp || 10), min: 1 } %>
+      </div>
 
-  <div class="form-group">
-    <%= form.label :max_players, style: "display: block" %>
-    <%= form.number_field :max_players, { value: (game.max_players || 4), max: 5, min: 1 } %>
-  </div>
+      <div>
+        <%= form.label :max_players %>
+        <%= form.number_field :max_players, { value: (game.max_players || 4), max: 5, min: 1 } %>
+      </div>
+    </div>
 
-    <div>
-      <%= form.submit class: "button mt-5 mx-auto" %>
+    <div class="pt-2">
+      <%= form.submit game.persisted? ? "Save game" : "Create game", class: "button button-primary w-full" %>
     </div>
   <% end %>
 </div>

@@ -17,7 +17,7 @@ class OnboardingTest < ApplicationSystemTestCase
 
     assert_text "Ye Olde Tavern"
     assert_text "#{player.username}'s First Adventure"
-    assert_selector "span", text: "HOSTING"
+    assert_selector "span", text: "Hosting"
   end
 
   test "onboarding game is playable" do
@@ -47,12 +47,12 @@ class OnboardingTest < ApplicationSystemTestCase
     fill_in "user[password_confirmation]", with: "hunter2hunter2"
     click_on "Register"
 
-    assert_text "NEWADVENTURER IS NOW REGISTERED FOR ADVENTURE."
+    assert_text "newadventurer is now registered for adventure."
 
     fill_in "username", with: "newadventurer"
     fill_in "password", with: "hunter2hunter2"
     click_on "Login"
-    assert_text "THOU HATH LOGGETHED IN!"
+    assert_text "Thou hath loggethed in!"
 
     assert_text "Ye Olde Tavern"
     assert_text "newadventurer's First Adventure"
@@ -61,12 +61,12 @@ class OnboardingTest < ApplicationSystemTestCase
   test "game creation from tavern lands in game view" do
     sign_in_as(users(:owner))
     visit tavern_url
-    click_on "Start a New Game"
+    click_on "Start a new game"
 
     fill_in "game[name]", with: "My Test Adventure"
     select "Classic Mode", from: "game[game_type]"
     select "The Tipsy Dragon", from: "game[world_id]"
-    click_on "Create Game"
+    click_on "Create game"
 
     assert_text "My Test Adventure"
     assert_selector ".terminal-input"

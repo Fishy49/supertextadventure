@@ -1,14 +1,13 @@
-<h3 class="text-center my-5 text-2xl">Token Management</h3>
+<h1 class="title mb-2">Invites</h1>
+<p class="lede mb-6">Generate a link and send it to a friend. They pick a username and a password, and they are in. Each link works once.</p>
 
 <%= render(NoticeComponent.new(message: notice)) %>
 
-<p class="mb-6">Here you can generate links to send to your friends. This will allow them to create a username and a password and join your game(s).</p>
-
-<%= form_with(model: SetupToken.new, class: "py-5") do |f| %>
-  <%= f.submit class: "button w-full" %>
+<%= form_with(model: SetupToken.new, class: "mb-6") do |f| %>
+  <%= f.submit "Generate invite link", class: "button button-primary" %>
 <% end %>
 
-<div class="border-t-2 border-dashed border-terminal-green pt-5 px-2">
+<div class="rule">
   <%= turbo_frame_tag(:setup_tokens) do %>
     <% @tokens.each do |token| %>
       <%= render "setup_token", token: token %>
@@ -17,5 +16,5 @@
 </div>
 
 <% content_for :sidebar do %>
-  <%= ascii("bricks") %>
+  <div class="ascii-quiet"><%= ascii("bricks") %></div>
 <% end %>

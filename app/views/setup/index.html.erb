@@ -1,33 +1,32 @@
-<h3 class="text-center mb-5 text-2xl">Setup Subroutine</h3>
+<h1 class="title text-center mb-6">Setup subroutine</h1>
 
 <%= render(NoticeComponent.new(message: notice)) %>
 
-<p class="mt-5 text-xl">Thou art one lucky rapscallion! This be an unconfigured installation of SuperTextAdventure. Enter thine username and password below to becometh the owner.</p>
+<p class="mb-3">Thou art one lucky rapscallion! This be an unconfigured installation of SuperTextAdventure. Enter thine username and password below to becometh the owner.</p>
 
-<p class="mt-5 text-xl">Finders keepers, say we...</p>
+<p class="text-term-dim mb-6">Finders keepers, say we...</p>
 
-<%= form_with(scope: :setup, url: save_setup_path, class:"mt-5 pt-5 border-t-2 border-terminal-green", data: { turbo: "false" }) do |form| %>
+<%= form_with(scope: :setup, url: save_setup_path, class: "card space-y-4", data: { turbo: "false" }) do |form| %>
   <div>
     <%= form.label :username %>
-    <%= form.text_field :username %>
+    <%= form.text_field :username, autocomplete: "username" %>
   </div>
 
   <div>
     <%= form.label :password %>
-    <%= form.password_field :password, minlength: 10 %>
+    <%= form.password_field :password, minlength: 10, autocomplete: "new-password" %>
   </div>
 
   <div>
-    <%= form.label :confirm %>
-    <%= form.password_field :password_confirmation, minlength: 10 %>
+    <%= form.label :password_confirmation, "Confirm password" %>
+    <%= form.password_field :password_confirmation, minlength: 10, autocomplete: "new-password" %>
   </div>
 
-  <div>
-    <%= form.submit "Become The Owner", class: "button mt-5 w-full text-center" %>
+  <div class="pt-2">
+    <%= form.submit "Become the owner", class: "button button-primary w-full" %>
   </div>
 <% end %>
 
-
 <% content_for :sidebar do %>
-  <%= ascii("bricks") %>
+  <div class="ascii-quiet"><%= ascii("bricks") %></div>
 <% end %>

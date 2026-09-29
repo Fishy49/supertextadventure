@@ -1,11 +1,13 @@
-<h3 class="text-center my-5 text-2xl">Activate Thyself</h3>
+<h1 class="title text-center mb-4">Activate thyself</h1>
 
 <%= render(NoticeComponent.new(message: notice)) %>
 
-<p class="mt-5 text-xl">Thou shoulds't submitteth yon form belowst to get thine access to thine adventure!</p>
+<p class="text-center mb-6">Thou shoulds't submitteth yon form belowst to get thine access to thine adventure!</p>
 
-<%= render "form", user: @user %>
+<div class="card">
+  <%= render "form", user: @user %>
+</div>
 
 <% content_for :sidebar do %>
-  <%= ascii("village") %>
+  <div class="ascii-quiet"><%= ascii("village") %></div>
 <% end %>

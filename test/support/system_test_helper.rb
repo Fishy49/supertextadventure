@@ -8,7 +8,7 @@ module SystemTestHelper
     fill_in "username", with: user.username
     fill_in "password", with: password
     click_on "Login"
-    assert_text "THOU HATH LOGGETHED IN!"
+    assert_text "Thou hath loggethed in!"
   end
 
   def create_qa_world

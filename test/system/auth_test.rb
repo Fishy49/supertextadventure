@@ -12,12 +12,12 @@ class AuthTest < ApplicationSystemTestCase
     fill_in "username", with: users(:owner).username
     fill_in "password", with: "wrongpassword"
     click_on "Login"
-    assert_text "THY NAME IS UNKNOWN OR THY PASSWORD IS RANK!"
+    assert_text "Thy name is unknown or thy password is rank!"
   end
 
   test "logout" do
     sign_in_as(users(:owner))
     visit logout_url
-    assert_text "AWAY WITH YE!"
+    assert_text "Away With Ye!"
   end
 end

@@ -1,7 +1,7 @@
-<%= form_with(model: user, data: { "turbo-frame": "_top" }) do |form| %>
+<%= form_with(model: user, class: "space-y-4", data: { "turbo-frame": "_top" }) do |form| %>
   <% if user.errors.any? %>
     <% user.errors.each do |error| %>
-      <div class="text-center notice blink"><%= error.full_message %></div>
+      <div class="notice"><%= error.full_message %></div>
     <% end %>
   <% end %>
 
@@ -11,20 +11,20 @@
 
   <div>
     <%= form.label :username %>
-    <%= form.text_field :username %>
+    <%= form.text_field :username, autocomplete: "username" %>
   </div>
 
   <div>
     <%= form.label :password %>
-    <%= form.password_field :password, minlength: 10 %>
+    <%= form.password_field :password, minlength: 10, autocomplete: "new-password" %>
   </div>
 
   <div>
-    <%= form.label :confirm %>
-    <%= form.password_field :password_confirmation, minlength: 10 %>
+    <%= form.label :password_confirmation, "Confirm password" %>
+    <%= form.password_field :password_confirmation, minlength: 10, autocomplete: "new-password" %>
   </div>
 
-  <div>
-    <%= form.submit "Register", class: "button w-full mt-2" %>
+  <div class="pt-2">
+    <%= form.submit "Register", class: "button button-primary w-full" %>
   </div>
 <% end %>

@@ -16,7 +16,7 @@ class LobbyTest < ApplicationSystemTestCase
     sign_in_as(users(:player1))
     visit game_lobby_url(id: games(:classic_open).uuid)
     fill_in "Character name", with: "Adventurer"
-    click_on "Join Table"
+    click_on "Join table"
     assert_current_path game_path(id: games(:classic_open).uuid)
     assert_text "Classic Open Game"
   end

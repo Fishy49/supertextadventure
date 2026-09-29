@@ -1,10 +1,10 @@
-<h1>Editing user</h1>
+<h1 class="title mb-4">Edit user</h1>
 
-<%= render "form", user: @user %>
+<div class="card">
+  <%= render "form", user: @user %>
+</div>
 
-<br>
-
-<div>
-  <%= link_to "Show this user", @user %> |
-  <%= link_to "Back to users", users_path %>
+<div class="flex items-center gap-3 mt-4">
+  <%= link_to "Show this user", @user, class: "button button-sm button-quiet" %>
+  <%= link_to "Back to users", users_path, class: "button button-sm button-quiet" %>
 </div>

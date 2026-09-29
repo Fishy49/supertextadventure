@@ -1,44 +1,42 @@
 <!DOCTYPE html>
-<html class="w-[100%] h-[100%]">
+<html class="h-full">
   <head>
     <title>Super Text Adventure</title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+    <%= render "fonts" %>
 
-    <%= stylesheet_link_tag "tailwind", "inter-font", "data-turbo-track": "reload" %>
+    <%= stylesheet_link_tag "tailwind", "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
   </head>
 
-  <body class="text-base bg-stone-800 text-terminal-green grid grid-areas-mobile md:grid-areas-layout grid-flow-row gap-0 h-full overflow-hidden pb-12 md:pb-0">
+  <body class="bg-term-bg text-term-fg grid grid-areas-mobile md:grid-areas-layout h-full overflow-hidden pb-12 md:pb-0">
 
     <%= yield :loading_modal %>
 
-    <header class="grid-in-header grid grid-cols-3 p-2 border-b-2 border-b-terminal-green">
+    <header class="grid-in-header flex items-center justify-between gap-4 px-4 py-2 border-b border-term-line bg-term-panel">
       <%= render "header" %>
     </header>
 
-    <div class="grid-in-message-container terminal-scrollbars overflow-y-auto px-3 pb-4 md:pb-[150px]" data-controller="scroll" data-scroll-target="container" data-action="scroll->scroll#load_messages">
+    <div class="grid-in-message-container terminal-scrollbars overflow-y-auto px-4 py-3" data-controller="scroll" data-scroll-target="container" data-action="scroll->scroll#load_messages">
       <%= yield %>
     </div>
 
-    <div class="grid-in-message-form terminal-scrollbars px-3 border-t-2 border-t-terminal-green border-dashed bg-stone-800">
+    <div class="grid-in-message-form px-4 py-3 border-t border-term-line bg-term-bg">
       <turbo-frame id="text_form">
         <%= yield :text_form %>
       </turbo-frame>
     </div>
 
-    <div id="sidebar-panel" class="grid-in-sidebar border-l-2 border-l-terminal-green border-dashed terminal-scrollbars overflow-y-auto px-3 hidden md:block" data-mobile-nav-target="sidebar">
+    <div id="sidebar-panel" class="grid-in-sidebar border-l border-term-line bg-term-panel terminal-scrollbars overflow-y-auto px-4 py-3 hidden md:block" data-mobile-nav-target="sidebar">
       <turbo-frame id="sidebar">
         <%= yield :sidebar %>
       </turbo-frame>
     </div>
 
-    <footer class="grid-in-footer grid grid-cols-3 border-t-2 border-t-terminal-green px-3 hidden md:grid">
+    <footer class="grid-in-footer items-center justify-between gap-4 px-4 py-1.5 border-t border-term-line bg-term-panel hidden md:flex">
       <%= render "footer" %>
     </footer>
 

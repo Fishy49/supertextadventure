@@ -14,6 +14,6 @@ class LoginTest < ApplicationSystemTestCase
 
     click_on "Login"
 
-    assert_text "THOU HATH LOGGETHED IN!"
+    assert_text "Thou hath loggethed in!"
   end
 end

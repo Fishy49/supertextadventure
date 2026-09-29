@@ -1,9 +1,7 @@
 <%= form_tag sessions_path, data: { "turbo-frame": "_top" } do |form| %>
-  <div class="grid grid-cols-1 gap-2">
-    <%= text_field_tag :username, "", placeholder: "USERNAME", class: "text-center input w-full" %>
-    <%= password_field_tag :password, "", placeholder: "PASSWORD", class: "text-center input w-full" %>
-    <div class="text-center pt-1">
-      <%= submit_tag "Login", class: "button w-full" %>
-    </div>
+  <div class="grid grid-cols-1 gap-3">
+    <%= text_field_tag :username, "", placeholder: "Username", autocomplete: "username", class: "input text-center" %>
+    <%= password_field_tag :password, "", placeholder: "Password", autocomplete: "current-password", class: "input text-center" %>
+    <%= submit_tag "Login", class: "button button-primary w-full mt-1" %>
   </div>
 <% end %>

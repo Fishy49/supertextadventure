@@ -86,11 +86,11 @@ export default class extends Controller {
         return false;
       }
 
-      let inputText = e.target.textContent.trim().toUpperCase()
+      let inputText = e.target.textContent.trim()
 
       if(inputText === ""){ return false; }
 
-      if(this.gameTypeValue === "classic" && ["I", "INV", "INVENTORY"].includes(inputText)){
+      if(this.gameTypeValue === "classic" && ["i", "inv", "inventory"].includes(inputText.toLowerCase())){
         window.stimulus_controller("terminalInput", "terminal").clear_input()
         this.show_client_message("Thine inventory is innith thine sidebar!")
         return false
@@ -122,7 +122,7 @@ export default class extends Controller {
     this.clear_client_messages()
 
     const div = document.createElement("div")
-    div.className = "game-message host-message client-message text-white opacity-70 italic py-2 pl-5 transition-opacity duration-500"
+    div.className = "game-message client-message transition-opacity duration-500"
     div.dataset.clientMessage = "true"
     div.textContent = text
     messages.appendChild(div)

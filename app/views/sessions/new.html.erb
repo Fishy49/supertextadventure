@@ -1,11 +1,11 @@
-<div class="text-center">
-  <h1 class="text-2xl font-bold mt-4 mb-1">SuperTextAdventure</h1>
-  <p class="text-sm mb-4 opacity-80">A weathered sign reads: "All Who Seek Adventure, Enter Here"</p>
+<div class="text-center mb-6">
   <%= ascii("small_village") %>
+  <h1 class="title mt-5">SuperTextAdventure</h1>
+  <p class="lede mt-2">A weathered sign reads:<br>"All who seek adventure, enter here."</p>
 </div>
 
 <%= render(NoticeComponent.new(message: notice)) %>
 
-<div class="border-2 border-terminal-green border-dashed p-4">
+<div class="card">
   <%= render "form" %>
 </div>

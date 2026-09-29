@@ -10,7 +10,7 @@ class MobileTest < MobileSystemTestCase
   test "login page renders on mobile" do
     visit root_path
     assert_text "SuperTextAdventure"
-    assert_text "All Who Seek Adventure"
+    assert_text "All who seek adventure"
     assert_selector "input[name='username']"
   end
 
@@ -18,7 +18,7 @@ class MobileTest < MobileSystemTestCase
     sign_in_as(@user)
     visit tavern_path
     assert_text "Ye Olde Tavern"
-    assert_link "Start a New Game"
+    assert_link "Start a new game"
   end
 
   test "game page has mobile nav on mobile" do
@@ -72,8 +72,8 @@ class MobileTest < MobileSystemTestCase
   test "game page terminal green theme on mobile" do
     sign_in_as(@user)
     visit dev_game_path
-    # Body has bg-stone-800 class
-    assert_selector "body.bg-stone-800"
+    # Body carries the terminal background token
+    assert_selector "body.bg-term-bg"
     # Terminal input area is visible
     assert_selector "#terminalInput", visible: true
   end

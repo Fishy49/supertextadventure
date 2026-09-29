@@ -96,7 +96,7 @@ module QaWorld
       find(".terminal-input").send_keys("roll", :return)
       assert_text(/Success!|Failed\./)
 
-      assert_text "TOTAL:"
+      assert_text "Total"
     end
 
     test "chest contents can be taken after successful lockpick roll" do

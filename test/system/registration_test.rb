@@ -12,6 +12,6 @@ class RegistrationTest < ApplicationSystemTestCase
     fill_in "user[password_confirmation]", with: "hunter2hunter2"
     click_on "Register"
 
-    assert_text "NEWPLAYER IS NOW REGISTERED FOR ADVENTURE."
+    assert_text "newplayer is now registered for adventure."
   end
 end

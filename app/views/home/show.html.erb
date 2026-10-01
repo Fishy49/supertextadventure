@@ -2,12 +2,11 @@
 
 <div class="mb-8">
   <h1 class="title"><%= greeting %>, <%= current_user.username %>.</h1>
-  <p class="lede mt-2">Pick up where you left off, or start something new.</p>
 </div>
 
 <% if @continue.any? %>
   <section class="mb-10">
-    <h2 class="title-sm mb-3">Continue</h2>
+    <h2 class="title-sm mb-3">Continue Game?</h2>
     <div class="space-y-2" data-keynav-list>
       <% @continue.each do |game| %>
         <%= render "games/continue_row", game: game %>

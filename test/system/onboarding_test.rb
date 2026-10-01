@@ -34,7 +34,7 @@ class OnboardingTest < ApplicationSystemTestCase
     player = users(:owner)
     sign_in_as(player)
 
-    assert_text "Pick up where you left off"
+    assert_text "Continue Game?"
     assert_no_text "First Adventure"
   end
 

@@ -237,8 +237,9 @@
   .brand {
     @apply font-display text-2xl leading-none text-term-accent no-underline whitespace-nowrap;
   }
+  /* The brand's block is solid. Only the cursor waiting for your input blinks. */
   .brand .cursor {
-    @apply inline-block bg-term-accent align-[-0.1em] ml-0.5 animate-blink;
+    @apply inline-block bg-term-accent align-[-0.1em] ml-0.5;
     width: 0.5em;
     height: 0.85em;
   }
@@ -309,9 +310,12 @@
   .terminal-input {
     @apply inline-block min-w-[5px] max-w-full relative outline-none align-baseline caret-transparent text-term-accent;
   }
+  /* The block sits centered on the line, not hanging off its bottom. */
   .terminal-input::after {
     content: '';
-    @apply absolute hidden w-[9px] h-[1.1em] bg-term-accent align-bottom -bottom-[0.15em] animate-blink;
+    @apply absolute hidden w-[9px] h-[1.1em] bg-term-accent animate-blink;
+    top: 50%;
+    transform: translateY(-50%);
   }
   .terminal-input:focus::after {
     @apply inline-block;

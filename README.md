@@ -65,6 +65,21 @@ Specs are written in markdown and placed in the `/specs` folder, then committed 
 
 This is very much a work-in-progress and certain app code might be orphaned/outdated while the application is restructured.
 
+## Keyboard
+
+The app is built to be driven from the keyboard. The first Tab press turns on
+keyboard mode for the session: key caps appear beside anything with a hotkey,
+and lists show their row numbers. Press `?` anywhere for the full list. The
+short version: `Tab`, `j`, `k`, or the arrows move the selection bar, `1` to
+`9` jump to a row, `Enter` opens it, `/` jumps to the prompt, `t` goes to the
+tavern, and `n` starts a new game, world, or invite where there is one. Keys
+never fire while a field has focus; `Esc` leaves the field.
+
+The header shows where you are as a shell path. The footer carries the menu,
+a legend of the keys that work on the current page, and a debug strip with the
+request's real timings and record ids, the build sha, and a CPU meter that is
+pure theater.
+
 ## QA Mode
 
 Getting the app running and navigating to `/dev/game` will fire up a QA world that is small but representative of a lot of what can be done in the classic game engine. This world isn't really meant to be "fun" but allows you to quickly test things:

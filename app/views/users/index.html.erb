@@ -2,11 +2,13 @@
 
 <h1 class="title mb-4">Users</h1>
 
-<div id="users" class="space-y-2">
+<div id="users" class="space-y-2" data-keynav-list>
   <% @users.each do |user| %>
-    <%= render user %>
-    <p><%= link_to "Show this user", user %></p>
+    <div id="<%= dom_id(user) %>" class="card card-link keynav-item flex items-center justify-between gap-3" data-keynav-item tabindex="0">
+      <span class="truncate"><%= user.username %><% if user.is_owner? %> <span class="badge ml-2">Owner</span><% end %></span>
+      <%= link_to "Show this user", user, class: "button button-sm", data: { keynav_primary: true } %>
+    </div>
   <% end %>
 </div>
 
-<%= link_to "New user", new_user_path, class: "button mt-4" %>
+<%= link_to new_user_path, class: "button mt-4", data: { hotkey: "n" } do %>New user <%= key_cap("n") %><% end %>

@@ -88,6 +88,13 @@
   <% end %>
 <% end %>
 
+<% content_for :keys_legend do %>
+  <span><%= kbd("Esc") %> leave the prompt</span>
+  <span><%= kbd("/") %> prompt</span>
+  <span><%= kbd("[") %> <%= kbd("]") %> tabs</span>
+  <span><%= kbd("?") %> keys</span>
+<% end %>
+
 <% content_for :loading_modal do %>
   <%= render "/shared/loading_modal", options: { id: "loading-modal" } %>
 

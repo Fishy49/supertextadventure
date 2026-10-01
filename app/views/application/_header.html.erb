@@ -1,4 +1,22 @@
-<%= link_to logged_in? ? tavern_path : root_path, class: "brand" do %>SuperTextAdventure<span class="cursor" aria-hidden="true"></span><% end %>
-<% if logged_in? %>
-  <span class="text-sm text-term-dim truncate"><%= greeting %>, <%= current_user.username %></span>
-<% end %>
+<div class="flex items-center gap-4 min-w-0">
+  <%= link_to logged_in? ? tavern_path : root_path, class: "brand" do %>SuperTextAdventure<span class="cursor" aria-hidden="true"></span><% end %>
+  <% if logged_in? %>
+    <% crumbs = shell_path(record: @game || @world || @user) %>
+    <span class="shell-path" aria-label="You are here">
+      <% crumbs.each_with_index do |(label, url), index| %>
+        <% last = index == crumbs.size - 1 %>
+        <% if last %>
+          <span class="cwd"><%= label %></span>
+        <% else %>
+          <% if url %><%= link_to label, url %><% else %><span><%= label %></span><% end %><span class="sep">/</span>
+        <% end %>
+      <% end %>
+    </span>
+  <% end %>
+</div>
+<div class="flex items-center gap-3 min-w-0">
+  <%= render "nav", label: "Site" %>
+  <% if logged_in? %>
+    <span class="text-sm text-term-dim truncate hidden lg:inline"><%= greeting %>, <%= current_user.username %></span>
+  <% end %>
+</div>

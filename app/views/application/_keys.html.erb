@@ -1,0 +1,41 @@
+<%# The keys overlay. Opened with ? or the Keys link, closed with Esc. %>
+<dialog id="keys-overlay" class="keys-overlay" aria-labelledby="keys-title">
+  <fieldset class="box">
+    <legend id="keys-title">Keys</legend>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
+      <div>
+        <h3 class="keys-group">Anywhere</h3>
+        <dl class="keys-list">
+          <dt><%= kbd("?") %></dt><dd>This list</dd>
+          <dt><%= kbd("/") %></dt><dd>Jump to the prompt, or the first field</dd>
+          <dt><%= kbd("t") %></dt><dd>The tavern</dd>
+          <% if current_user&.is_owner? %>
+            <dt><%= kbd("w") %></dt><dd>Worlds</dd>
+            <dt><%= kbd("i") %></dt><dd>Invites</dd>
+          <% end %>
+          <dt><%= kbd("n") %></dt><dd>New game, world, or invite, where there is one</dd>
+          <dt><%= kbd("Esc") %></dt><dd>Leave a field, or close this</dd>
+        </dl>
+      </div>
+      <div>
+        <h3 class="keys-group">In a list</h3>
+        <dl class="keys-list">
+          <dt><%= kbd("Tab") %></dt><dd>Move the bar</dd>
+          <dt><%= kbd("j") %> <%= kbd("k") %></dt><dd>Move the bar, vim style. Arrows work too.</dd>
+          <dt><%= kbd("1") %> to <%= kbd("9") %></dt><dd>Jump to that row</dd>
+          <dt><%= kbd("Enter") %></dt><dd>Open what the bar is on</dd>
+        </dl>
+        <h3 class="keys-group mt-5">While playing</h3>
+        <dl class="keys-list">
+          <dt><%= kbd("Up") %></dt><dd>Repeat the last command</dd>
+          <dt><%= kbd("[") %> <%= kbd("]") %></dt><dd>Switch the sidebar tab</dd>
+          <dt><%= kbd("Esc") %></dt><dd>Leave the prompt, then any key above</dd>
+        </dl>
+      </div>
+    </div>
+    <form method="dialog" class="keys-foot">
+      <p class="text-sm text-term-dim m-0">Keys never fire while you are typing in a field.</p>
+      <button type="submit" class="button button-sm">Close</button>
+    </form>
+  </fieldset>
+</dialog>

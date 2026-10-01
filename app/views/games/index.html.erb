@@ -7,7 +7,7 @@
 <%= render(NoticeComponent.new(message: notice)) %>
 
 <div class="text-center mb-8">
-  <%= link_to "Start a new game", new_game_path, class: "button button-primary button-lg" %>
+  <%= link_to new_game_path, class: "button button-primary button-lg", data: { hotkey: "n" } do %>Start a new game <%= key_cap("n") %><% end %>
 </div>
 
 <% all_games = [] %>
@@ -16,7 +16,7 @@
 <% @joinable_games.each { |g| all_games << [g, :open] } %>
 
 <% if all_games.any? %>
-  <div class="space-y-3">
+  <div class="space-y-3" data-keynav-list>
     <% all_games.each do |game, status| %>
       <%= render "games/tavern_game_card", game: game, status: status %>
     <% end %>

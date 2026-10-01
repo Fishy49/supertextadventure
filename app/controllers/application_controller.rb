@@ -10,6 +10,7 @@ class ApplicationController < ActionController::Base
     end
   end
 
+  before_action :mark_request_start
   before_action :check_for_setup
   before_action :require_login
 
@@ -29,6 +30,11 @@ class ApplicationController < ActionController::Base
   end
 
   private
+
+    # The footer's debug strip reports how long the request took so far.
+    def mark_request_start
+      request.env["supertextadventure.started_at"] = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    end
 
     def require_login
       return if logged_in?

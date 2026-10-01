@@ -1,15 +1,15 @@
 <div class="max-w-4xl mx-auto">
   <div class="flex justify-between items-end gap-4 mb-6">
     <h1 class="title">Worlds</h1>
-    <%= link_to "New world", new_world_path, class: "button button-primary" %>
+    <%= link_to new_world_path, class: "button button-primary", data: { hotkey: "n" } do %>New world <%= key_cap("n") %><% end %>
   </div>
 
   <% if @worlds.any? %>
-    <div class="space-y-3">
+    <div class="space-y-3" data-keynav-list>
       <% @worlds.each do |world| %>
-        <div class="card card-link flex justify-between items-start gap-4">
+        <div class="card card-link keynav-item flex justify-between items-start gap-4" data-keynav-item tabindex="0">
           <div class="min-w-0 flex-1">
-            <h2 class="font-mono font-semibold text-lg mb-1"><%= link_to world.name, edit_world_path(world), class: "text-term-fg no-underline hover:underline" %></h2>
+            <h2 class="font-mono font-semibold text-lg mb-1"><%= link_to world.name, edit_world_path(world), class: "text-term-fg no-underline hover:underline", data: { keynav_primary: true } %></h2>
             <p class="text-sm text-term-dim mb-2"><%= world.description %></p>
             <div class="flex flex-wrap gap-x-4 text-xs text-term-dim">
               <span><%= pluralize(world.rooms.count, "room") %></span>

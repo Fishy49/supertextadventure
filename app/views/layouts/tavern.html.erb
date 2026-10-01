@@ -12,7 +12,7 @@
     <%= javascript_importmap_tags %>
   </head>
 
-  <body class="bg-term-bg text-term-fg h-screen flex flex-col overflow-hidden pb-12 md:pb-0">
+  <body class="bg-term-bg text-term-fg h-screen flex flex-col overflow-hidden pb-12 md:pb-0" data-controller="keyboard" data-action="keydown@document->keyboard#keydown turbo:before-cache@document->keyboard#closeOverlay">
 
     <header class="flex items-center justify-between gap-4 px-4 py-2 border-b border-term-line bg-term-panel">
       <%= render "header" %>
@@ -24,11 +24,12 @@
       </div>
     </main>
 
-    <footer class="items-center justify-between gap-4 px-4 py-1.5 border-t border-term-line bg-term-panel hidden md:flex">
+    <footer class="border-t border-term-line bg-term-panel hidden md:block">
       <%= render "footer" %>
     </footer>
 
     <%= render "mobile_nav", show_sidebar_toggle: false %>
+    <%= render "keys" %>
 
   </body>
 </html>

@@ -323,3 +323,124 @@
     content: 'Syntax error: ';
   }
 }
+
+@layer components {
+  /* Keyboard mode. The first Tab press turns it on for the session. Key caps
+     then appear beside anything with a hotkey, and lists show their numbers. */
+  .kbd, .key {
+    @apply inline-flex items-center justify-center h-[18px] min-w-[18px] px-1 rounded text-[11px] leading-none font-mono text-term-dim bg-term-bg border border-term-line-strong border-b-2 align-middle;
+  }
+  .key {
+    @apply hidden mr-1.5;
+  }
+  html[data-keyboard="on"] .key {
+    @apply inline-flex;
+  }
+  .button .key {
+    @apply mr-0 ml-0.5;
+  }
+  .button-primary .key {
+    @apply text-term-bg bg-transparent border-term-accent-dim;
+  }
+  .keys-legend {
+    @apply flex items-center gap-4 text-xs text-term-dim whitespace-nowrap;
+  }
+  .keys-legend .kbd {
+    @apply mr-0.5;
+  }
+
+  /* The selection bar: whatever row holds focus gets the phosphor edge and a
+     caret where its number was. */
+  .keynav-item {
+    @apply relative;
+  }
+  .keynav-item:focus-visible {
+    outline: none;
+  }
+  .keynav-item:focus-within {
+    background: var(--accent-soft);
+    box-shadow: inset 2px 0 0 var(--accent);
+    border-color: var(--accent);
+  }
+  html[data-keyboard="on"] .keynav-item[data-keynav-index]::after {
+    content: attr(data-keynav-index);
+    @apply absolute left-1.5 top-1 text-[11px] leading-none text-term-dim pointer-events-none;
+  }
+  .keynav-item:focus-within::after,
+  html[data-keyboard="on"] .keynav-item[data-keynav-index]:focus-within::after {
+    content: '/>';
+    @apply absolute left-1 top-0.5 font-display text-lg leading-none text-term-accent pointer-events-none;
+  }
+
+  /* The header breadcrumb, drawn as a shell path. */
+  .shell-path {
+    @apply hidden md:inline-flex items-baseline text-sm text-term-dim whitespace-nowrap truncate;
+  }
+  .shell-path a {
+    @apply text-term-dim no-underline;
+  }
+  .shell-path a:hover {
+    @apply text-term-fg;
+  }
+  .shell-path .sep {
+    @apply mx-0.5;
+  }
+  .shell-path .cwd {
+    @apply text-term-fg;
+  }
+
+  /* The keys overlay: a dialog drawn as a box with its title in the border. */
+  .keys-overlay {
+    @apply bg-transparent p-0 m-auto w-[92vw] max-w-2xl text-term-fg;
+  }
+  .keys-overlay::backdrop {
+    background: rgba(25, 26, 22, 0.82);
+  }
+  .keys-overlay .box {
+    @apply border border-term-line-strong bg-term-panel rounded-sm px-6 pb-5 pt-3 m-0 min-w-0;
+  }
+  .keys-overlay legend {
+    @apply font-display text-3xl leading-none px-2 ml-1 text-term-fg;
+  }
+  .keys-overlay .kbd {
+    @apply text-term-fg;
+  }
+  .keys-group {
+    @apply font-display text-xl leading-none text-term-accent mb-2;
+  }
+  .keys-list {
+    @apply grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 items-center text-sm m-0;
+  }
+  .keys-list dt {
+    @apply flex items-center gap-1 whitespace-nowrap;
+  }
+  .keys-list dd {
+    @apply m-0;
+  }
+  .keys-foot {
+    @apply flex items-center justify-between gap-4 mt-5 pt-3 border-t border-term-line;
+  }
+
+  /* The footer's debug strip. Real numbers except the CPU, which is theater. */
+  .debug-strip {
+    @apply flex items-center justify-between gap-4 px-4 py-1 text-[11px] leading-4 text-term-dim border-t border-term-line bg-term-bg whitespace-nowrap overflow-hidden;
+  }
+  .debug-strip .v {
+    @apply text-term-fg;
+  }
+  .debug-strip .sep {
+    @apply mx-2 text-term-line-strong;
+  }
+  .debug-strip .bar {
+    @apply tracking-tight;
+  }
+  .debug-strip .bar.is-hot {
+    @apply text-term-amber;
+  }
+  .debug-strip [data-state="ok"] {
+    @apply text-term-fg;
+  }
+  .debug-strip [data-state="down"] {
+    @apply text-term-danger;
+  }
+}

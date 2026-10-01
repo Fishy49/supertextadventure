@@ -3,11 +3,12 @@
 
 <%= render(NoticeComponent.new(message: notice)) %>
 
-<%= form_with(model: SetupToken.new, class: "mb-6") do |f| %>
-  <%= f.submit "Generate invite link", class: "button button-primary" %>
+<%= form_with(model: SetupToken.new, class: "mb-6 flex items-center gap-2") do |f| %>
+  <%= f.submit "Generate invite link", class: "button button-primary", data: { hotkey: "n" } %>
+  <%= key_cap("n") %>
 <% end %>
 
-<div class="rule">
+<div class="rule" data-keynav-list>
   <%= turbo_frame_tag(:setup_tokens) do %>
     <% @tokens.each do |token| %>
       <%= render "setup_token", token: token %>

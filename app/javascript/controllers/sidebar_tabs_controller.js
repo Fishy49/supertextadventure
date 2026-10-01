@@ -17,6 +17,15 @@ export default class extends Controller {
     this.render()
   }
 
+  // Move to the previous or next tab; used by the [ and ] keys.
+  step(direction){
+    const names = this.tabTargets.map((tab) => tab.dataset.sidebarTabsNameParam)
+    if(names.length === 0){ return }
+    const index = names.indexOf(this.activeValue)
+    const next = (index + direction + names.length) % names.length
+    this.activeValue = names[next]
+  }
+
   render(){
     this.tabTargets.forEach((tab) => {
       const active = tab.dataset.sidebarTabsNameParam === this.activeValue

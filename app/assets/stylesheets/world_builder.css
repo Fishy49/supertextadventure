@@ -59,7 +59,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Top bar */
 .topbar { display: flex; align-items: center; gap: 10px; padding: 6px 16px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
 .brand { font-family: var(--font-display); font-size: 26px; color: var(--accent); line-height: 1; letter-spacing: .5px; white-space: nowrap; }
-.brand .cursor { display: inline-block; width: .55em; height: .9em; background: var(--accent); vertical-align: -0.1em; margin-left: 3px; animation: blink .8s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 .worldname { font-family: var(--font-display); font-size: 22px; color: var(--fg); background: transparent; border: 1px solid transparent; padding: 2px 8px; min-width: 120px; max-width: 34vw; border-radius: 3px; }
 .worldname:hover, .worldname:focus { border-color: var(--line); background: var(--bg); outline: none; }

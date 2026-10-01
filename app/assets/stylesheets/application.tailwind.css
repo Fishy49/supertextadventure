@@ -237,9 +237,10 @@
   .brand {
     @apply font-display text-2xl leading-none text-term-accent no-underline whitespace-nowrap;
   }
-  /* The brand's block is solid. Only the cursor waiting for your input blinks. */
+  /* The brand's block blinks, except on screens with a cursor of their own
+     (the play screen, the builder), where the header does not draw it. */
   .brand .cursor {
-    @apply inline-block bg-term-accent align-[-0.1em] ml-0.5;
+    @apply inline-block bg-term-accent align-[-0.1em] ml-0.5 animate-blink;
     width: 0.5em;
     height: 0.85em;
   }

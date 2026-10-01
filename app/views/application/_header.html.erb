@@ -1,5 +1,6 @@
 <div class="flex items-center gap-4 min-w-0">
-  <%= link_to logged_in? ? home_path : root_path, class: "brand", data: { hotkey: "h" } do %>SuperTextAdventure<span class="cursor" aria-hidden="true"></span><% end %>
+  <% cursor = local_assigns.fetch(:cursor, true) %>
+  <%= link_to logged_in? ? home_path : root_path, class: "brand", data: { hotkey: "h" } do %>SuperTextAdventure<% if cursor %><span class="cursor" aria-hidden="true"></span><% end %><% end %>
   <% if logged_in? %>
     <% crumbs = shell_path(record: @game || @world || @user) %>
     <span class="shell-path" aria-label="You are here">

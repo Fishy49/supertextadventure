@@ -6,7 +6,7 @@ import { lintWorld, walkRefs, ownerOf } from "world_builder/contract";
 const TEMPLATE = `
 <div class="app" id="app">
   <div class="topbar">
-    <div class="brand">STA WORLD BUILDER<span class="cursor"></span></div>
+    <div class="brand">STA WORLD BUILDER</div>
     <input class="worldname" id="worldName" aria-label="World name" placeholder="Untitled world" spellcheck="false">
     <div class="spacer"></div>
     <div class="toolbar">

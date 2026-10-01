@@ -31,7 +31,7 @@ class OnboardingService
     game = create_game(world)
     return unless game
 
-    create_game_user(game)
+    name_character(game)
     game
   end
 
@@ -63,11 +63,9 @@ class OnboardingService
       nil
     end
 
-    def create_game_user(game)
-      game.game_users.create!(
-        user: @user,
-        character_name: random_character_name
-      )
+    # Starting a classic game seats its creator; give them a name with some flair.
+    def name_character(game)
+      game.game_user(@user)&.update!(character_name: random_character_name)
     end
 
     def random_character_name

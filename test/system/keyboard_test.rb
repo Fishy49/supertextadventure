@@ -46,7 +46,7 @@ class KeyboardTest < ApplicationSystemTestCase
     visit setup_tokens_path
     find("h1", text: "Invites").click
     find("body").send_keys("t")
-    assert_current_path games_path
+    assert_current_path tavern_path
 
     find("h1", text: "Ye Olde Tavern").click
     find("body").send_keys("i")
@@ -55,9 +55,9 @@ class KeyboardTest < ApplicationSystemTestCase
 
   test "keys stay quiet inside a field" do
     visit new_game_path
-    fill_in "Name", with: "t"
+    fill_in "game[name]", with: "t"
     assert_current_path new_game_path
-    assert_field "Name", with: "t"
+    assert_field "game[name]", with: "t"
   end
 
   test "the header shows the shell path and the footer shows the debug strip" do

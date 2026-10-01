@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_20_000002) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_01_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -44,8 +44,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_20_000002) do
     t.datetime "host_active_at"
     t.string "host_display_name"
     t.boolean "is_current_context_ascii", default: false
-    t.boolean "is_friends_only"
-    t.integer "max_players"
+    t.string "join_policy", default: "invite_only", null: false
+    t.integer "max_players", default: 4
     t.string "name"
     t.datetime "opened_at"
     t.integer "starting_hp", default: 10
@@ -53,7 +53,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_20_000002) do
     t.datetime "updated_at", null: false
     t.string "uuid"
     t.bigint "world_id"
-    t.index ["name"], name: "index_games_on_name", unique: true
+    t.index ["created_by"], name: "index_games_on_created_by"
     t.index ["uuid"], name: "index_games_on_uuid", unique: true
     t.index ["world_id"], name: "index_games_on_world_id"
   end
@@ -222,11 +222,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_20_000002) do
   end
 
   create_table "worlds", force: :cascade do |t|
+    t.bigint "author_id"
     t.datetime "created_at", null: false
     t.text "description"
+    t.boolean "listed", default: true, null: false
     t.string "name"
     t.datetime "updated_at", null: false
     t.jsonb "world_data"
+    t.index ["author_id"], name: "index_worlds_on_author_id"
+    t.index ["name"], name: "index_worlds_on_name", unique: true
   end
 
   add_foreign_key "game_users", "games"
@@ -239,4 +243,5 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_20_000002) do
   add_foreign_key "solid_queue_ready_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_recurring_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
+  add_foreign_key "worlds", "users", column: "author_id"
 end

@@ -16,8 +16,8 @@ class SecurityTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
   end
 
-  test "unauthenticated GET /games/list redirects to login" do
-    get games_list_url
+  test "unauthenticated GET /home redirects to login" do
+    get home_url
     assert_redirected_to root_path
   end
 
@@ -122,6 +122,29 @@ class SecurityTest < ActionDispatch::IntegrationTest
     log_in_as users(:owner)
 
     get users_url
+    assert_response :ok
+  end
+
+  # ─── Worlds: anyone reads, authors and owners build ──────────────────────
+
+  test "non-author cannot open the builder for someone else's world" do
+    log_in_as users(:player1)
+
+    get edit_world_url(worlds(:qa_test_world))
+    assert_redirected_to root_path
+  end
+
+  test "anyone logged in can read a world page" do
+    log_in_as users(:player1)
+
+    get world_url(worlds(:qa_test_world))
+    assert_response :ok
+  end
+
+  test "owner can open the builder for any world" do
+    log_in_as users(:owner)
+
+    get edit_world_url(worlds(:qa_test_world))
     assert_response :ok
   end
 

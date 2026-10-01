@@ -1,0 +1,15 @@
+<div id="<%= dom_id(game, :continue) %>" class="card card-link keynav-item flex items-center gap-4" data-keynav-item tabindex="0">
+  <span class="dot <%= game.classic? ? 'bg-term-accent' : 'bg-term-amber' %>" aria-hidden="true"></span>
+  <div class="min-w-0 flex-1">
+    <div class="truncate">
+      <%= link_to game.name, game_path(id: game.uuid), class: "text-term-fg no-underline hover:underline", data: { keynav_primary: true } %>
+      <% if game.classic? && game.world %>
+        <span class="text-term-dim">in <%= game.world.name %></span>
+      <% elsif game.chat? %>
+        <span class="text-term-dim">table</span>
+      <% end %>
+    </div>
+    <div class="text-sm text-term-dim truncate"><%= game_summary(game, current_user) %></div>
+  </div>
+  <%= link_to (game.chat? ? "Enter" : "Resume"), game_path(id: game.uuid), class: "button button-sm" %>
+</div>

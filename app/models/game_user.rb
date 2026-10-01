@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class GameUser < ApplicationRecord
-  belongs_to :game, inverse_of: :game_users
+  belongs_to :game, inverse_of: :game_users, touch: true
   belongs_to :user, inverse_of: :game_users
   has_many :messages, inverse_of: :game_user, dependent: :nullify
   # has_many :inventory, class_name: "InventoryItem", inverse_of: :game_user, dependent: :destroy

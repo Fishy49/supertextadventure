@@ -1,0 +1,64 @@
+<%= render(NoticeComponent.new(message: notice)) if notice %>
+
+<div class="mb-8">
+  <h1 class="title"><%= greeting %>, <%= current_user.username %>.</h1>
+  <p class="lede mt-2">Pick up where you left off, or start something new.</p>
+</div>
+
+<% if @continue.any? %>
+  <section class="mb-10">
+    <h2 class="title-sm mb-3">Continue</h2>
+    <div class="space-y-2" data-keynav-list>
+      <% @continue.each do |game| %>
+        <%= render "games/continue_row", game: game %>
+      <% end %>
+    </div>
+  </section>
+<% end %>
+
+<section class="grid grid-cols-1 md:grid-cols-2 gap-6">
+  <div class="card p-6 flex flex-col gap-5">
+    <div>
+      <h2 class="font-display text-3xl leading-none">Worlds</h2>
+      <p class="lede mt-2">Classic adventures the engine runs. Play alone, or open seats for friends.</p>
+    </div>
+    <% if @worlds.any? %>
+      <div class="grid grid-cols-3 gap-2">
+        <% @worlds.first(3).each do |world| %>
+          <%= link_to world_path(world), class: "cover card-link no-underline text-term-fg p-2 min-h-[72px]" do %>
+            <span class="font-display text-xl leading-tight text-term-accent-dim"><%= world.name %></span>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+    <div class="flex items-center gap-3 mt-auto">
+      <%= link_to "Browse worlds", worlds_path, class: "button" %>
+      <span class="text-sm text-term-dim"><%= pluralize(@worlds.size, "world") %>, <%= pluralize(@games_in_progress, "game") %> in progress</span>
+    </div>
+  </div>
+
+  <div class="card p-6 flex flex-col gap-5">
+    <div>
+      <h2 class="font-display text-3xl leading-none">Tavern</h2>
+      <p class="lede mt-2">Live games with a human host. You narrate, they type. Or take a seat at someone else's table.</p>
+    </div>
+    <% if @open_tables.any? %>
+      <div class="space-y-2">
+        <% @open_tables.each do |table| %>
+          <div class="flex items-center gap-3 border border-term-line bg-term-bg rounded-sm px-3 py-2">
+            <span class="dot bg-term-amber" aria-hidden="true"></span>
+            <div class="min-w-0 flex-1">
+              <div class="text-sm truncate"><%= table.name %></div>
+              <div class="text-xs text-term-dim">Hosted by <%= table.host.username %>. <%= seats_label(table) %>.</div>
+            </div>
+            <%= link_to "Take a seat", game_lobby_path(id: table.uuid), class: "button button-sm" %>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
+    <div class="flex items-center gap-3 mt-auto">
+      <%= link_to "Go to the tavern", tavern_path, class: "button" %>
+      <span class="text-sm text-term-dim"><%= pluralize(@open_table_count, "open table") %></span>
+    </div>
+  </div>
+</section>

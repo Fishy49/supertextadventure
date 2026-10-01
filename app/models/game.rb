@@ -19,8 +19,27 @@ class Game < ApplicationRecord
     classic: "classic"
   }, default: "chat"
 
-  scope :joinable_by_user, ->(user) { where(status: :open).where.not(created_by: user.id) }
+  # Who may take a seat: only people with the invite link, or anyone who sees
+  # the game listed (in the tavern for tables, on the world page for games).
+  enum :join_policy, {
+    invite_only: "invite_only",
+    listed: "listed"
+  }, default: "invite_only"
 
+  SEAT_LIMIT = 8
+
+  scope :recent_first, -> { order(updated_at: :desc) }
+  scope :with_open_seats, lambda {
+    where("(SELECT COUNT(*) FROM game_users WHERE game_users.game_id = games.id) < games.max_players")
+  }
+  scope :joinable_by_user, lambda { |user|
+    listed.where(status: "open")
+          .where.not(created_by: user.id)
+          .where.not(id: GameUser.where(user_id: user.id).select(:game_id))
+          .with_open_seats
+  }
+
+  before_validation :assign_default_name, on: :create, if: :classic?
   before_create :set_uuid
 
   after_save :broadcast_context, if: :saved_change_to_current_context?
@@ -29,6 +48,8 @@ class Game < ApplicationRecord
   after_create_commit :setup_classic_game, if: :classic?
 
   validates :created_by, presence: true
+  validates :name, presence: true, uniqueness: { scope: %i[created_by world_id], case_sensitive: false }
+  validates :max_players, numericality: { only_integer: true, in: 1..SEAT_LIMIT }
 
   attr_accessor :skip_game_state_dump
 
@@ -49,7 +70,26 @@ class Game < ApplicationRecord
   end
 
   def max_players?
-    game_users.count == max_players
+    game_users.count >= max_players
+  end
+
+  alias full? max_players?
+
+  def seated_count
+    game_users.count
+  end
+
+  def open_seats
+    [max_players - seated_count, 0].max
+  end
+
+  def accepting_players?
+    status == "open"
+  end
+
+  # A classic game with one seat: just you and the engine.
+  def solo?
+    classic? && max_players == 1
   end
 
   def broadcast_updated_player_list
@@ -232,6 +272,23 @@ class Game < ApplicationRecord
       self.uuid = SecureRandom.uuid
     end
 
+    # Classic games are "Game 1", "Game 2" per player per world unless named.
+    def assign_default_name
+      return if name.present?
+
+      taken = Game.where(created_by: created_by, world_id: world_id).pluck(:name)
+      number = taken.size + 1
+      number += 1 while taken.include?("Game #{number}")
+      self.name = "Game #{number}"
+    end
+
+    # The engine narrates, so whoever starts a classic game is a player in it.
+    def seat_host
+      return if host.nil? || game_user(host).present?
+
+      game_users.create!(user: host, character_name: host.username)
+    end
+
     def broadcast_context
       broadcast_replace_to(self, :state, target: :context_content, partial: "/games/current_context",
                                          locals: { game: self })
@@ -262,6 +319,8 @@ class Game < ApplicationRecord
                 "turn_count" => 0,
                 "npc_movement" => {}
               })
+
+      seat_host
 
       # Generate starting room description
       starting_room_description = generate_starting_room_description

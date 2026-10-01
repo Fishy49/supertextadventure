@@ -1,26 +1,31 @@
 <div class="text-center">
   <%= ascii("tavern") %>
   <h1 class="title mt-5">Ye Olde Tavern</h1>
-  <p class="lede mt-2 mb-6">You see many tables. Some contain adventurers. Others sit empty.</p>
+  <p class="lede mt-2 mb-6">Live games with a human host. Open a table and run one, or take a seat at someone else's.</p>
 </div>
 
 <%= render(NoticeComponent.new(message: notice)) %>
 
 <div class="text-center mb-8">
-  <%= link_to new_game_path, class: "button button-primary button-lg", data: { hotkey: "n" } do %>Start a new game <%= key_cap("n") %><% end %>
+  <%= link_to new_game_path, class: "button button-primary button-lg", data: { hotkey: "n" } do %>Open a table <%= key_cap("n") %><% end %>
 </div>
 
-<% all_games = [] %>
-<% @hosted_games.each { |g| all_games << [g, :hosting] } %>
-<% @joined_games.each { |g| all_games << [g, :playing] } %>
-<% @joinable_games.each { |g| all_games << [g, :open] } %>
+<% sections = [["Your tables", @hosted, :hosting], ["Seated at", @seated, :seated], ["Open tables", @open_tables, :open]] %>
 
-<% if all_games.any? %>
-  <div class="space-y-3" data-keynav-list>
-    <% all_games.each do |game, status| %>
-      <%= render "games/tavern_game_card", game: game, status: status %>
+<% if sections.all? { |_, games, _| games.empty? } %>
+  <p class="text-center text-term-dim mt-6">No tables yet. Open one and the tavern fills up.</p>
+<% else %>
+  <div class="space-y-8" data-keynav-list>
+    <% sections.each do |title, games, status| %>
+      <% next if games.empty? %>
+      <section>
+        <h2 class="title-sm mb-3"><%= title %></h2>
+        <div class="space-y-3">
+          <% games.each do |game| %>
+            <%= render "games/table_card", game: game, status: status %>
+          <% end %>
+        </div>
+      </section>
     <% end %>
   </div>
-<% else %>
-  <p class="text-center text-term-dim mt-6">No tables yet. Start a game and the tavern fills up.</p>
 <% end %>

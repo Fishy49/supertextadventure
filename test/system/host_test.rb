@@ -7,21 +7,41 @@ class HostTest < ApplicationSystemTestCase
     sign_in_as(users(:owner))
   end
 
-  test "create a game via tavern" do
-    visit tavern_url
-    click_on "Start a new game"
-    assert_selector "input[name='game[name]']"
-    fill_in "game[name]", with: "My New Game"
-    select "Classic Mode", from: "game[game_type]"
-    select "QA Test World", from: "game[world_id]"
-    click_on "Create game"
-    assert_text "My New Game"
+  test "start a solo game from a world page" do
+    visit world_path(worlds(:qa_test_world))
+    click_on "New game"
+    click_on "Start playing"
+
+    assert_selector ".terminal-input"
+    assert_text "QA Test World"
+    game = Game.order(:id).last
+    assert game.solo?
+    assert_equal "Game 2", game.name
+    assert game.game_user(users(:owner)).present?, "the player who starts a game is seated in it"
   end
 
-  test "delete a game via tavern removes the card from the UI" do
+  test "start a game with friends and find the invite link" do
+    visit new_world_game_path(worlds(:qa_test_world))
+    find("label", text: "With friends").click
+    fill_in "game[max_players]", with: 3
+    fill_in "game[name]", with: "Spelunking"
+    click_on "Start playing"
+
+    assert_selector ".terminal-input"
+    game = Game.find_by!(name: "Spelunking")
+    assert_equal 3, game.max_players
+    assert game.accepting_players?
+
+    click_on "Players"
+    assert_text "1 of 3 seated"
+    click_on "Invite link"
+    assert_field "invite-link", with: join_link_url(id: game.uuid)
+  end
+
+  test "delete a game from the world page removes the row" do
     game = games(:classic_open)
 
-    visit tavern_url
+    visit world_path(worlds(:qa_test_world))
     assert_text game.name
 
     accept_confirm do

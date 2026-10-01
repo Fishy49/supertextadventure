@@ -1,25 +1,23 @@
 # frozen_string_literal: true
 
+# Tables (chat games) live here: the tavern, opening a table, its settings,
+# and the table page with the invite link. The play screen (show) and the
+# join flow serve classic games too.
 class GamesController < ApplicationController
-  layout "tavern", only: %i[index new create lobby]
+  layout "tavern", only: %i[index new create edit update lobby]
 
   load_resource find_by: :uuid
   authorize_resource
   skip_authorize_resource only: %i[debug_state update_debug_state]
 
-  before_action :set_turbo_frame_id
-  before_action :set_game, except: %i[index list new create]
-  before_action :load_games, only: %i[index list]
+  before_action :set_game, except: %i[index new create]
 
   rescue_from CanCan::AccessDenied, with: :handle_access_denied
 
-  def index; end
-
-  def list
-    respond_to do |format|
-      format.turbo_stream { render turbo_stream: turbo_stream.update(@turbo_frame_id, partial: "list") }
-      format.html
-    end
+  def index
+    @hosted = current_user.hosted_games.chat.recent_first.includes(:host)
+    @seated = current_user.joined_games.chat.where.not(created_by: current_user.id).recent_first.includes(:host)
+    @open_tables = Game.chat.joinable_by_user(current_user).recent_first.includes(:host)
   end
 
   def join
@@ -27,35 +25,23 @@ class GamesController < ApplicationController
 
     @game.with_lock do
       if @game.can_user_join?(current_user)
-        game_user_params = {
+        @game_user = @game.game_users.create(
           user_id: current_user.id,
           character_name: params[:character_name],
           character_description: params[:character_description]
-        }
-
-        @game_user = @game.game_users.create(game_user_params)
+        )
       end
-
-      @game.update(status: :closed) if @game_user.valid? && @game.max_players?
     end
 
-    respond_to do |format|
-      if @game_user.valid?
-        format.html { redirect_to game_url(id: @game.uuid), notice: t(:ye_joined) }
-      else
-        format.html { redirect_to tavern_url, notice: t(:join_failed) }
-      end
+    if @game_user&.valid?
+      redirect_to game_url(id: @game.uuid), notice: t(:ye_joined)
+    else
+      redirect_to game_lobby_url(id: @game.uuid), notice: t(:join_failed)
     end
   end
 
   def lobby
     authorize! :lobby, @game
-    respond_to do |format|
-      format.turbo_stream do
-        render turbo_stream: turbo_stream.update(@turbo_frame_id, partial: "lobby")
-      end
-      format.html
-    end
   end
 
   def show
@@ -69,61 +55,42 @@ class GamesController < ApplicationController
   end
 
   def new
-    @game = Game.new(created_by: current_user.id)
-    respond_to do |format|
-      format.html
-      format.turbo_stream do
-        render turbo_stream: turbo_stream.update(@turbo_frame_id, partial: "games/form", locals: { game: @game })
-      end
-    end
+    @game = Game.new(created_by: current_user.id, game_type: :chat, max_players: 6,
+                     join_policy: :invite_only, status: "open", enable_hp: true, starting_hp: 10)
   end
 
   def edit
-    respond_to do |format|
-      format.turbo_stream do
-        render turbo_stream: turbo_stream.update(@turbo_frame_id, partial: "games/form", locals: { game: @game })
-      end
-      format.html
-    end
+    redirect_to game_lobby_path(id: @game.uuid) if @game.classic?
   end
 
   def create
     @game = Game.new(game_params)
+    @game.status = "open" if @game.status.blank?
 
-    respond_to do |format|
-      if @game.save
-        format.html { redirect_to game_url(id: @game.uuid) }
-      else
-        format.html { render :new, status: :unprocessable_content }
-      end
+    if @game.save
+      redirect_to game_lobby_url(id: @game.uuid)
+    else
+      render :new, status: :unprocessable_content
     end
   end
 
   def update
-    respond_to do |format|
-      if @game.update(game_params)
-        format.turbo_stream { render turbo_stream: turbo_stream.update(@turbo_frame_id, template: "games/show") }
-      else
-        format.html { render :edit, status: :unprocessable_content }
-        format.json { render json: @game.errors, status: :unprocessable_content }
-      end
+    if @game.update(update_params)
+      redirect_to game_lobby_url(id: @game.uuid), notice: "Saved."
+    else
+      render :edit, status: :unprocessable_content
     end
   end
 
   def destroy
+    back = @game.classic? && @game.world ? world_path(@game.world) : tavern_path
     game_dom_id = helpers.dom_id(@game)
     @game.destroy
 
     respond_to do |format|
-      format.html { redirect_to games_url, notice: t(:game_destroyed) }
+      format.html { redirect_to back, notice: t(:game_destroyed) }
       format.json { head :no_content }
-      format.turbo_stream do
-        load_games
-        render turbo_stream: [
-          turbo_stream.update(@turbo_frame_id, partial: "list"),
-          turbo_stream.remove(game_dom_id)
-        ]
-      end
+      format.turbo_stream { render turbo_stream: turbo_stream.remove(game_dom_id) }
     end
   end
 
@@ -142,24 +109,22 @@ class GamesController < ApplicationController
 
   private
 
-    def load_games
-      @hosted_games = current_user.hosted_games.load_async
-      @joined_games = current_user.joined_games.where.not(created_by: current_user.id).load_async
-      @joinable_games = Game.joinable_by_user(current_user).where.not(id: @joined_games.ids).load_async
-    end
-
     def set_game
       @game = Game.where(id: params[:id]).or(Game.where(uuid: params[:id])).first!
     end
 
+    # Opening a table: the host is you and the type is chat, whatever the form says.
     def game_params
-      params.expect(game: %i[uuid name game_type created_by status opened_at closed_at
-                             is_friends_only max_players description host_display_name
-                             current_context is_current_context_ascii enable_hp starting_hp world_id])
+      table_params.merge(created_by: current_user.id, game_type: "chat")
     end
 
-    def set_turbo_frame_id
-      @turbo_frame_id = params[:turbo_frame_id].presence&.to_sym || :sidebar
+    def update_params
+      table_params
+    end
+
+    def table_params
+      params.expect(game: %i[name description host_display_name max_players join_policy status
+                             enable_hp starting_hp])
     end
 
     def handle_access_denied(exception)

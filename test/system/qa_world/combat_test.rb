@@ -90,10 +90,11 @@ module QaWorld
         assert_text "Health Potion"
 
         find(".terminal-input").send_keys("take potion", :return)
-        assert_text "You take"
+        assert_text "You take the Health Potion."
 
+        # The square's banner is already on the page from the opening; wait for the second one.
         find(".terminal-input").send_keys("go west", :return)
-        assert_text "Town Square"
+        assert_text "=== Town Square ===", count: 2
 
         find(".terminal-input").send_keys("go south", :return)
         assert_text "The Cave"

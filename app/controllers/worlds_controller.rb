@@ -1,18 +1,23 @@
 # frozen_string_literal: true
 
+# The library (index), a world's page (show), and the builder (edit).
 class WorldsController < ApplicationController
-  before_action :set_world, only: %i[show edit update destroy]
+  layout "tavern", except: :edit
+
+  load_and_authorize_resource
 
   def index
-    @worlds = World.order(created_at: :desc)
+    @worlds = World.visible_to(current_user).includes(:author).order(:name)
+    @games_by_world = current_user.games.classic.group(:world_id).count
   end
 
   def show
-    redirect_to edit_world_path(@world)
+    @your_games = current_user.games.where(world: @world).recent_first.includes(:game_users)
+    @open_games = Game.classic.where(world: @world).joinable_by_user(current_user).recent_first.includes(:host)
   end
 
   def new
-    @world = World.new
+    @world = World.new(listed: true)
   end
 
   def edit
@@ -20,10 +25,10 @@ class WorldsController < ApplicationController
   end
 
   def create
-    @world = World.new(world_params)
+    @world = World.new(world_params.merge(author: current_user))
 
     if @world.save
-      redirect_to edit_world_path(@world), notice: "World created successfully"
+      redirect_to edit_world_path(@world), notice: "World created. Now build it."
     else
       render :new, status: :unprocessable_content
     end
@@ -32,12 +37,12 @@ class WorldsController < ApplicationController
   def update
     if @world.update(world_params)
       respond_to do |format|
-        format.html { redirect_to edit_world_path(@world), notice: "World updated successfully" }
+        format.html { redirect_to world_path(@world), notice: "World updated." }
         format.json { render json: { success: true, message: "World updated successfully" } }
       end
     else
       respond_to do |format|
-        format.html { redirect_to edit_world_path(@world), alert: @world.errors.full_messages.join(", ") }
+        format.html { redirect_to world_path(@world), alert: @world.errors.full_messages.join(", ") }
         format.json do
           render json: { success: false, errors: @world.errors.full_messages }, status: :unprocessable_content
         end
@@ -47,17 +52,13 @@ class WorldsController < ApplicationController
 
   def destroy
     @world.destroy
-    redirect_to worlds_path, notice: "World deleted successfully"
+    redirect_to worlds_path, notice: "World deleted."
   end
 
   private
 
-    def set_world
-      @world = World.find(params.expect(:id))
-    end
-
     def world_params
-      permitted = params.expect(world: %i[name description world_data])
+      permitted = params.expect(world: %i[name description listed world_data])
 
       # Parse world_data if it's a string
       if permitted[:world_data].is_a?(String)

@@ -1,0 +1,83 @@
+<div class="mb-4 -ml-2">
+  <%= link_to "Back to worlds", worlds_path, class: "nav-link" %>
+</div>
+
+<%= render(NoticeComponent.new(message: notice)) if notice %>
+
+<section class="grid grid-cols-1 md:grid-cols-[260px_minmax(0,1fr)] gap-8 mb-10">
+  <div class="cover min-h-[200px]">
+    <% if @world.cover %>
+      <pre class="ascii text-sm leading-[1.15] text-left"><%= @world.cover %></pre>
+    <% else %>
+      <span class="font-display text-4xl leading-tight text-term-accent-dim"><%= @world.name %></span>
+    <% end %>
+  </div>
+
+  <div class="flex flex-col gap-4">
+    <div>
+      <h1 class="title" style="font-size: 2.75rem"><%= @world.name %></h1>
+      <% if @world.description.present? %>
+        <p class="mt-3 max-w-[60ch]"><%= @world.description %></p>
+      <% end %>
+    </div>
+
+    <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-sm">
+      <dt class="text-term-dim">Rooms</dt><dd><%= @world.rooms.size %></dd>
+      <dt class="text-term-dim">Items</dt><dd><%= @world.items.size %></dd>
+      <dt class="text-term-dim">Characters</dt><dd><%= @world.npcs.size %></dd>
+      <dt class="text-term-dim">Creatures</dt><dd><%= @world.creatures.size %></dd>
+      <dt class="text-term-dim">Starts in</dt><dd><%= @world.starting_room_name || @world.starting_room %></dd>
+      <dt class="text-term-dim">By</dt><dd><%= world_author_name(@world) %>, updated <%= time_ago_in_words(@world.updated_at) %> ago</dd>
+    </dl>
+
+    <div class="flex items-center gap-2 flex-wrap mt-1">
+      <%= link_to new_world_game_path(@world), class: "button button-primary button-lg", data: { hotkey: "n" } do %>New game <%= key_cap("n") %><% end %>
+      <% if can?(:update, @world) %>
+        <%= link_to "Edit in the builder", edit_world_path(@world), class: "button button-quiet" %>
+        <%= button_to(@world.listed? ? "Unlist" : "List in the library", world_path(@world), method: :patch, params: { world: { listed: !@world.listed } }, class: "button button-quiet", form: { class: "m-0" }) %>
+      <% end %>
+      <% unless @world.listed? %>
+        <span class="badge"><span class="dot bg-term-amber" aria-hidden="true"></span>Draft</span>
+      <% end %>
+    </div>
+  </div>
+</section>
+
+<section class="mb-10">
+  <div class="flex items-baseline justify-between gap-4 mb-3">
+    <h2 class="title-sm">Your games in this world</h2>
+    <span class="text-sm text-term-dim"><%= pluralize(@your_games.size, "game") %></span>
+  </div>
+  <% if @your_games.any? %>
+    <div class="space-y-2" data-keynav-list>
+      <% @your_games.each do |game| %>
+        <%= render "worlds/game_row", game: game %>
+      <% end %>
+    </div>
+  <% else %>
+    <p class="text-term-dim">No games here yet. Start one above.</p>
+  <% end %>
+</section>
+
+<section>
+  <div class="flex items-baseline justify-between gap-4 mb-3">
+    <h2 class="title-sm">Games with an open seat</h2>
+    <span class="text-sm text-term-dim">Other players' games here that anyone can join</span>
+  </div>
+  <% if @open_games.any? %>
+    <div class="space-y-2">
+      <% @open_games.each do |game| %>
+        <div id="<%= dom_id(game, :open) %>" class="card card-link flex items-center gap-4">
+          <span class="dot bg-term-accent" aria-hidden="true"></span>
+          <div class="min-w-0 flex-1">
+            <div><%= game.name %> <span class="text-term-dim">by <%= game.host.username %></span></div>
+            <div class="text-sm text-term-dim"><%= seats_label(game) %>. Started <%= time_ago_in_words(game.created_at) %> ago, <%= pluralize(game.turn_count, "turn") %> in.</div>
+          </div>
+          <%= link_to "Take a seat", game_lobby_path(id: game.uuid), class: "button button-sm" %>
+        </div>
+      <% end %>
+    </div>
+  <% else %>
+    <p class="text-term-dim">None right now.</p>
+  <% end %>
+</section>

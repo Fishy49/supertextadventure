@@ -22,12 +22,14 @@ module Dev
         name: "Dev Game [#{dev_user.id}]",
         world: world,
         status: "closed",
+        max_players: 1,
         starting_hp: 50
       )
 
-      GameUser.find_or_create_by!(game: game, user: dev_user) do |gu|
+      seat = GameUser.find_or_create_by!(game: game, user: dev_user) do |gu|
         gu.character_name = "Dev Player"
       end
+      seat.update!(character_name: "Dev Player") unless seat.character_name == "Dev Player"
 
       session[:dev_game_id] = game.id
 

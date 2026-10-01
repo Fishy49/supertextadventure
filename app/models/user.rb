@@ -11,6 +11,11 @@ class User < ApplicationRecord
 
   has_many :joined_games, through: :game_users, class_name: "Game", source: :game
 
+  # Every game this user is part of, hosted or seated.
+  def games
+    Game.where(created_by: id).or(Game.where(id: GameUser.where(user_id: id).select(:game_id)))
+  end
+
   def awesome?
     true
   end

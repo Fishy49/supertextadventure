@@ -1,0 +1,37 @@
+<%
+  card_path = status == :open ? game_lobby_path(id: game.uuid) : game_path(id: game.uuid)
+
+  badge_label, dot_class = case status
+                           when :hosting then [game.accepting_players? ? "Hosting, open" : "Hosting, closed",
+                                               game.accepting_players? ? "bg-term-amber" : "bg-term-line-strong"]
+                           when :seated then ["Seated", "bg-term-info"]
+                           else ["Open", "bg-term-accent"]
+                           end
+%>
+
+<div id="<%= dom_id(game) %>" class="card card-link keynav-item p-0" data-keynav-item tabindex="0">
+  <%= link_to card_path, class: "block p-4 no-underline text-term-fg", data: { keynav_primary: true } do %>
+    <div class="flex items-center justify-between gap-3 flex-wrap">
+      <h3 class="font-semibold text-lg"><%= game.name %></h3>
+      <span class="badge"><span class="dot <%= dot_class %>" aria-hidden="true"></span><%= badge_label %></span>
+    </div>
+
+    <% if game.description.present? %>
+      <p class="text-sm text-term-dim mt-1 truncate"><%= game.description %></p>
+    <% end %>
+
+    <div class="flex items-center gap-4 mt-2 text-xs text-term-dim">
+      <span>Hosted by <%= game.host.username %></span>
+      <span><%= seats_label(game) %></span>
+      <span>Last played <%= last_played_label(game) %></span>
+    </div>
+  <% end %>
+
+  <% if status == :hosting %>
+    <div class="flex items-center gap-2 justify-end px-4 pb-3 [&_form]:m-0">
+      <%= link_to "Invite link", game_lobby_path(id: game.uuid), class: "button button-sm button-quiet" %>
+      <%= link_to "Settings", edit_game_path(id: game.uuid), class: "button button-sm" %>
+      <%= button_to "Delete", game_path(id: game.uuid), method: :delete, data: { turbo_confirm: "Delete this table and its transcript?" }, class: "button button-sm button-danger" %>
+    </div>
+  <% end %>
+</div>

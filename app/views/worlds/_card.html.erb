@@ -1,0 +1,26 @@
+<div id="<%= dom_id(world) %>" class="card card-link keynav-item flex flex-col gap-3" data-keynav-item tabindex="0">
+  <div class="cover">
+    <% if world.cover %>
+      <pre class="ascii text-[11px] leading-[1.15] text-left"><%= world.cover %></pre>
+    <% else %>
+      <span class="font-display text-3xl leading-tight text-term-accent-dim"><%= world.name %></span>
+    <% end %>
+  </div>
+  <div>
+    <h2 class="title-sm"><%= link_to world.name, world_path(world), class: "text-term-fg no-underline hover:underline", data: { keynav_primary: true } %></h2>
+    <% if world.description.present? %>
+      <p class="text-sm mt-1 line-clamp-2"><%= world.description %></p>
+    <% end %>
+  </div>
+  <p class="text-xs text-term-dim"><%= world_facts(world) %></p>
+  <div class="flex items-center justify-between gap-2 mt-auto">
+    <% if !world.listed? %>
+      <span class="badge"><span class="dot bg-term-amber" aria-hidden="true"></span>Draft, only you see it</span>
+    <% elsif games_in_progress.positive? %>
+      <span class="badge"><span class="dot bg-term-accent" aria-hidden="true"></span><%= pluralize(games_in_progress, "game") %> in progress</span>
+    <% else %>
+      <span class="badge">New to you</span>
+    <% end %>
+    <%= link_to "Play", world_path(world), class: "button button-sm" %>
+  </div>
+</div>

@@ -1,11 +1,8 @@
-<turbo-frame id="<%= @turbo_frame_id %>">
-  <div class="mb-4">
-    <%= link_to "Back to tavern", tavern_path, class: "nav-link -ml-2", data: { "turbo-frame": "_top" } %>
-  </div>
+<div class="mb-4 -ml-2">
+  <%= link_to "Back to the table", game_lobby_path(id: @game.uuid), class: "nav-link" %>
+</div>
 
-  <h1 class="title text-center mb-6">Edit game</h1>
-
-  <div class="card">
-    <%= render "form", game: @game %>
-  </div>
-</turbo-frame>
+<div class="max-w-2xl">
+  <h1 class="title mb-5">Table settings</h1>
+  <%= render "form", game: @game, wizard: false %>
+</div>

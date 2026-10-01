@@ -1,0 +1,17 @@
+<div id="<%= dom_id(game) %>" class="card card-link keynav-item flex items-center gap-4 [&_form]:m-0" data-keynav-item tabindex="0">
+  <span class="dot bg-term-accent" aria-hidden="true"></span>
+  <div class="min-w-0 flex-1">
+    <div class="truncate">
+      <%= link_to game.name, game_path(id: game.uuid), class: "text-term-fg no-underline hover:underline", data: { keynav_primary: true } %>
+      <span class="text-term-dim"><%= game_mode_label(game, current_user).downcase %></span>
+    </div>
+    <div class="text-sm text-term-dim truncate"><%= game_progress(game, current_user) %></div>
+  </div>
+  <% if game.max_players > 1 %>
+    <%= link_to "Invite link", game_lobby_path(id: game.uuid), class: "button button-sm button-quiet" %>
+  <% end %>
+  <%= link_to "Resume", game_path(id: game.uuid), class: "button button-sm" %>
+  <% if game.host?(current_user) %>
+    <%= button_to "Delete", game_path(id: game.uuid), method: :delete, data: { turbo_confirm: "Delete this game? There is no undo." }, class: "button button-sm button-quiet", form: { class: "m-0" } %>
+  <% end %>
+</div>

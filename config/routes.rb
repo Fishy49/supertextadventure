@@ -18,7 +18,7 @@ Rails.application.routes.draw do
 
   resources :sessions, only: %i[new create destroy]
 
-  get "games/list", to: "games#list", as: :games_list
+  get "home", to: "home#show", as: :home
 
   resources :games do
     patch "current-context", to: "games/current_context#update", as: :update_context
@@ -36,6 +36,7 @@ Rails.application.routes.draw do
   end
 
   get "games/:id/lobby", to: "games#lobby", as: :game_lobby
+  get "join/:id", to: "games#lobby", as: :join_link
   patch "games/:id/join", to: "games#join", as: :join_game
 
   patch "game_users/:id/online", to: "game_users#online"
@@ -55,7 +56,9 @@ Rails.application.routes.draw do
 
   get "tavern", to: "games#index", as: :tavern
 
-  resources :worlds
+  resources :worlds do
+    resources :games, only: %i[new create], controller: "worlds/games"
+  end
 
   unless Rails.env.production?
     namespace :dev do

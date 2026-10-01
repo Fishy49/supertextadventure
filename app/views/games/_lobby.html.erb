@@ -1,27 +1,110 @@
-<div class="card">
-  <h2 class="title-sm text-center"><%= @game.name %></h2>
-  <p class="text-center text-term-dim mt-2 mb-5"><%= @game.description %></p>
+<%# The table page for a chat table, or the seats page for a classic game with friends.
+    The host and the seated see the invite link; a guest sees the take-a-seat form. %>
+<%
+  table = @game.chat?
+  host = @game.host?(current_user)
+  seated = @game.user_in_game?(current_user)
+  thing = table ? "table" : "game"
+  back_label = table ? "Back to the tavern" : "Back to #{@game.world&.name || 'worlds'}"
+  back_path = table ? tavern_path : (@game.world ? world_path(@game.world) : worlds_path)
+  invite_url = join_link_url(id: @game.uuid)
+%>
 
-  <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm mb-5">
-    <dt class="text-term-dim">Host</dt><dd><%= @game.host.username %></dd>
-    <dt class="text-term-dim">Players</dt><dd><%= @game.game_users.count %> of <%= @game.max_players %></dd>
-    <dt class="text-term-dim">Type</dt><dd><%= @game.game_type.titleize %></dd>
-  </dl>
+<div class="mb-4 -ml-2">
+  <%= link_to back_label, back_path, class: "nav-link" %>
+</div>
 
-  <% if @game.can_user_join?(current_user) %>
-    <%= form_with(url: join_game_path(id: @game.uuid), method: :patch, class: "space-y-3", data: { "turbo-frame": "_top" }) do |form| %>
-      <%= form.hidden_field :user_id, value: current_user.id %>
+<%= render(NoticeComponent.new(message: notice)) if notice %>
 
-      <div>
-        <%= form.label :character_name %>
-        <%= form.text_field :character_name %>
+<div class="card max-w-2xl mx-auto p-7 space-y-6">
+  <div class="flex items-start justify-between gap-4 flex-wrap">
+    <div class="min-w-0">
+      <% unless host || seated %>
+        <p class="text-sm text-term-dim"><%= @game.host.username %> invited you to <%= table ? "a table" : "a game" %></p>
+      <% end %>
+      <h1 class="title"><%= @game.name %></h1>
+      <p class="text-sm text-term-dim mt-1">
+        <% if table %>
+          Hosted by <%= @game.host.username %> as <%= @game.host_display_name.presence || "Game Master" %>.
+        <% else %>
+          In <%= @game.world&.name || "a lost world" %>, started by <%= @game.host.username %>.
+        <% end %>
+        <%= @game.enable_hp? ? "Hit points on, #{@game.starting_hp} to start." : "No hit points." %>
+      </p>
+      <% if @game.description.present? %>
+        <p class="mt-3 max-w-[56ch]"><%= @game.description %></p>
+      <% end %>
+    </div>
+    <span class="badge">
+      <span class="dot <%= @game.accepting_players? ? 'bg-term-accent' : 'bg-term-line-strong' %>" aria-hidden="true"></span>
+      <%= @game.accepting_players? ? "Open, #{join_policy_label(@game)}" : "Closed to newcomers" %>
+    </span>
+  </div>
+
+  <% if host || seated %>
+    <div>
+      <label for="invite-link">Invite link</label>
+      <div class="flex gap-2">
+        <input id="invite-link" type="text" readonly value="<%= invite_url %>" class="font-mono">
+        <button type="button" class="button" data-controller="copy" data-copy-text-value="<%= invite_url %>" data-action="click->copy#to_clipboard">Copy</button>
       </div>
+      <p class="text-sm text-term-dim mt-1">Anyone with the link can take a seat while the <%= thing %> is open and a seat is free.</p>
+    </div>
+  <% end %>
 
-      <%= form.submit class: "button button-primary w-full", value: "Join table" %>
+  <div>
+    <div class="flex items-baseline justify-between mb-2">
+      <h2 class="font-display text-xl leading-none">Seated</h2>
+      <span class="text-sm text-term-dim"><%= seats_label(@game) %></span>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <% @game.game_users.joined.includes(:user).each do |game_user| %>
+        <div class="seat">
+          <span class="dot bg-term-accent" aria-hidden="true"></span>
+          <span class="truncate"><%= game_user.character_name %> <span class="text-sm text-term-dim"><%= game_user.user.username %></span></span>
+        </div>
+      <% end %>
+      <% @game.open_seats.times do %>
+        <div class="seat seat-empty">
+          <span class="dot border border-term-line-strong" aria-hidden="true"></span>
+          <span class="text-sm">Open seat</span>
+        </div>
+      <% end %>
+    </div>
+  </div>
+
+  <% if host || seated %>
+    <div class="flex items-center gap-2 flex-wrap border-t border-term-line pt-5 [&_form]:m-0">
+      <%= link_to (table && host ? "Enter the table" : "Resume"), game_path(id: @game.uuid), id: "game-join-element", class: "button button-primary button-lg", data: { "turbo-frame": "_top", "uuid": @game.uuid } %>
+      <% if host && table %>
+        <%= link_to "Table settings", edit_game_path(id: @game.uuid), class: "button button-quiet" %>
+      <% end %>
+      <span class="flex-1"></span>
+      <% if host %>
+        <%= button_to(@game.accepting_players? ? "Close to newcomers" : "Reopen", game_path(id: @game.uuid), method: :patch, params: { game: { status: (@game.accepting_players? ? "closed" : "open") } }, class: "button button-sm button-quiet", form: { class: "m-0" }) %>
+        <%= button_to "Delete", game_path(id: @game.uuid), method: :delete, data: { turbo_confirm: "Delete this #{thing}? There is no undo." }, class: "button button-sm button-danger", form: { class: "m-0" } %>
+      <% end %>
+    </div>
+  <% elsif @game.accepting_players? && @game.can_user_join?(current_user) %>
+    <%= form_with(url: join_game_path(id: @game.uuid), method: :patch, class: "space-y-3 border-t border-term-line pt-5", data: { "turbo-frame": "_top" }) do |form| %>
+      <div>
+        <%= form.label :character_name, "Your character's name" %>
+        <%= form.text_field :character_name, placeholder: "Pip", required: true %>
+      </div>
+      <% if table %>
+        <div>
+          <%= form.label :character_description, "A line about them (optional)" %>
+          <%= form.text_area :character_description, rows: 2, placeholder: "Halfling. Eats first, asks later." %>
+        </div>
+      <% end %>
+      <div class="flex items-center gap-2">
+        <%= form.submit "Take a seat", class: "button button-primary button-lg" %>
+        <%= link_to "Not now", back_path, class: "button button-quiet" %>
+      </div>
     <% end %>
-  <% elsif(@game.user_in_game?(current_user) || @game.host?(current_user)) %>
-    <%= link_to "Rejoin game", game_path(id: @game.uuid), id: "game-join-element", class: "button button-primary w-full", data: { "turbo-frame": "_top", "uuid": @game.uuid } %>
   <% else %>
-    <p class="text-center text-term-dim">Ye mayn't join, m'lord.</p>
+    <p class="text-center text-term-dim border-t border-term-line pt-5">
+      <%= @game.accepting_players? ? "Every seat is taken." : "This #{thing} is closed to newcomers." %>
+    </p>
   <% end %>
 </div>

@@ -3,10 +3,11 @@
      class="fixed inset-x-0 bottom-12 bg-term-panel border-t border-term-line z-40 translate-y-full transition-transform duration-300 md:hidden">
   <nav class="flex flex-col p-4 gap-2">
     <% if logged_in? %>
-      <%= link_to "Tavern", games_path, class: "button" %>
+      <%= link_to "Home", home_path, class: "button" %>
+      <%= link_to "Worlds", worlds_path, class: "button" %>
+      <%= link_to "Tavern", tavern_path, class: "button" %>
       <% if current_user.is_owner? %>
         <%= link_to "Invites", setup_tokens_path, class: "button" %>
-        <%= link_to "Worlds", worlds_path, class: "button" %>
       <% end %>
       <%= link_to "About", "https://supertextadventure.com", class: "button" %>
       <%= link_to "Logout", logout_path, class: "button button-quiet" %>

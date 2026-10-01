@@ -1,76 +1,128 @@
-<div data-controller="game-form">
-  <%= form_with(model: game, class: "space-y-4", data: { "turbo-frame": "_top" }) do |form| %>
-    <%= form.hidden_field :created_by %>
-    <% if game.errors.any? %>
-      <div class="border border-term-danger text-term-danger rounded-sm px-3 py-2 text-sm">
-        <p class="mb-1"><%= pluralize(game.errors.count, "problem") %> kept this game from being saved:</p>
-        <ul class="list-disc list-inside">
-          <% game.errors.each do |error| %>
-            <li><%= error.full_message %></li>
-          <% end %>
-        </ul>
-      </div>
-    <% end %>
-
-    <div>
-      <%= form.label :name %>
-      <%= form.text_field :name %>
-    </div>
-
-    <div>
-      <%= form.label :description %>
-      <%= form.text_area :description, rows: 3 %>
-    </div>
-
-    <div>
-      <%= form.label :host_display_name %>
-      <%= form.text_field :host_display_name, value: game.host_display_name || "Game Master" %>
-    </div>
-
-    <div>
-      <%= form.label :game_type %>
-      <%= form.select :game_type, options_for_select(game_type_options, game.game_type || "freeform"), {}, {
-        data: {
-          game_form_target: "gameType",
-          action: "change->game-form#toggleWorldSelector"
-        }
-      } %>
-    </div>
-
-    <div style="display: none;" data-game-form-target="worldSelector">
-      <%= form.label :world_id, "World" %>
-      <%= form.select :world_id, options_for_select(world_options, game.world_id), { include_blank: "Choose a world..." } %>
-    </div>
-
-    <div>
-      <%= form.label :status %>
-      <%= form.select :status, options_for_select(game_status_options, game.status || "closed") %>
-    </div>
-
-    <div style="display: none;">
-      <%= form.label :is_friends_only, "Friends only" %>
-      <%= form.check_box :is_friends_only %>
-    </div>
-
-    <div class="flex items-center gap-2">
-      <%= form.check_box :enable_hp %>
-      <%= form.label :enable_hp, "Track hit points", class: "mb-0" %>
-    </div>
-
-    <div class="grid grid-cols-2 gap-4">
-      <div>
-        <%= form.label :starting_hp, "Starting hit points" %>
-        <%= form.number_field :starting_hp, { value: (game.starting_hp || 10), min: 1 } %>
-      </div>
-
-      <div>
-        <%= form.label :max_players %>
-        <%= form.number_field :max_players, { value: (game.max_players || 4), max: 5, min: 1 } %>
-      </div>
-    </div>
-
-    <div class="pt-2">
-      <%= form.submit game.persisted? ? "Save game" : "Create game", class: "button button-primary w-full" %>
+<%# The table form. As a wizard it shows one step at a time; as settings it shows everything. %>
+<%= form_with(model: game, class: "space-y-4", data: { controller: ("steps" if wizard), "turbo-frame": "_top" }) do |form| %>
+  <% if game.errors.any? %>
+    <div class="border border-term-danger text-term-danger rounded-sm px-3 py-2 text-sm">
+      <p class="mb-1"><%= pluralize(game.errors.count, "problem") %> kept this table from being saved:</p>
+      <ul class="list-disc list-inside">
+        <% game.errors.each do |error| %>
+          <li><%= error.full_message %></li>
+        <% end %>
+      </ul>
     </div>
   <% end %>
-</div>
+
+  <% if wizard %>
+    <div class="flex gap-6 mb-1">
+      <div class="step is-on" data-steps-target="tab"><span class="n">1</span>Name it</div>
+      <div class="step" data-steps-target="tab"><span class="n">2</span>Seats</div>
+      <div class="step" data-steps-target="tab"><span class="n">3</span>House rules</div>
+    </div>
+  <% end %>
+
+  <div class="card p-6 space-y-6">
+    <fieldset class="space-y-4" data-steps-target="step">
+      <div>
+        <%= form.label :name, "What is this table called?" %>
+        <%= form.text_field :name, placeholder: "Friday night" %>
+      </div>
+      <div>
+        <%= form.label :description, "Set the scene (optional)" %>
+        <%= form.text_area :description, rows: 3, placeholder: "A line or two that players see in the tavern." %>
+      </div>
+      <div>
+        <%= form.label :host_display_name, "Your name at the table" %>
+        <%= form.text_field :host_display_name, value: game.host_display_name.presence || "Game Master" %>
+      </div>
+      <% if wizard %>
+        <div class="flex gap-2 pt-1">
+          <button type="button" class="button button-primary" data-action="steps#next">Next: seats</button>
+          <%= link_to "Cancel", tavern_path, class: "button button-quiet" %>
+        </div>
+      <% end %>
+    </fieldset>
+
+    <fieldset class="space-y-4 <%= 'hidden' if wizard %>" data-steps-target="step">
+      <div>
+        <%= form.label :max_players, "How many seats, not counting you?" %>
+        <div class="flex items-center gap-3">
+          <%= form.number_field :max_players, value: game.max_players || 6, min: 1, max: Game::SEAT_LIMIT, class: "w-24" %>
+          <span class="text-sm text-term-dim">1 to <%= Game::SEAT_LIMIT %>. Newcomers cannot sit down once the seats fill.</span>
+        </div>
+      </div>
+      <div>
+        <label>Who can sit down?</label>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label class="choice choice-sm">
+            <%= form.radio_button :join_policy, "invite_only" %>
+            <span>Invite link only</span>
+            <span class="text-sm text-term-dim">The table is hidden. You share the link.</span>
+          </label>
+          <label class="choice choice-sm">
+            <%= form.radio_button :join_policy, "listed" %>
+            <span>Anyone in the tavern</span>
+            <span class="text-sm text-term-dim">Listed under Open tables until the seats fill.</span>
+          </label>
+        </div>
+      </div>
+      <% unless game.new_record? %>
+        <div>
+          <label>Newcomers</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="choice choice-sm">
+              <%= form.radio_button :status, "open" %>
+              <span>Open</span>
+              <span class="text-sm text-term-dim">People can still take a seat.</span>
+            </label>
+            <label class="choice choice-sm">
+              <%= form.radio_button :status, "closed" %>
+              <span>Closed</span>
+              <span class="text-sm text-term-dim">Nobody new. Everyone seated stays.</span>
+            </label>
+          </div>
+        </div>
+      <% end %>
+      <% if wizard %>
+        <div class="flex gap-2 pt-1">
+          <button type="button" class="button button-primary" data-action="steps#next">Next: house rules</button>
+          <button type="button" class="button button-quiet" data-action="steps#back">Back</button>
+        </div>
+      <% end %>
+    </fieldset>
+
+    <fieldset class="space-y-4 <%= 'hidden' if wizard %>" data-steps-target="step">
+      <div>
+        <label>Narrator</label>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label class="choice choice-sm">
+            <input type="radio" name="narrator" value="you" checked>
+            <span>You</span>
+            <span class="text-sm text-term-dim">You narrate, players type. The classic way.</span>
+          </label>
+          <label class="choice choice-sm is-disabled">
+            <input type="radio" name="narrator" value="ai" disabled>
+            <span>AI narrator <span class="badge">soon</span></span>
+            <span class="text-sm text-term-dim">The AI runs the table, answers players, and can draft a world for it.</span>
+          </label>
+        </div>
+      </div>
+      <div class="flex gap-6 items-end flex-wrap">
+        <div class="flex items-center gap-2 pb-2">
+          <%= form.check_box :enable_hp %>
+          <%= form.label :enable_hp, "Track hit points", class: "mb-0" %>
+        </div>
+        <div class="w-40">
+          <%= form.label :starting_hp, "Starting hit points" %>
+          <%= form.number_field :starting_hp, value: game.starting_hp || 10, min: 1 %>
+        </div>
+      </div>
+      <div class="flex gap-2 pt-1">
+        <%= form.submit(game.new_record? ? "Open the table" : "Save table", class: "button button-primary button-lg") %>
+        <% if wizard %>
+          <button type="button" class="button button-quiet" data-action="steps#back">Back</button>
+        <% else %>
+          <%= link_to "Cancel", (game.new_record? ? tavern_path : game_lobby_path(id: game.uuid)), class: "button button-quiet" %>
+        <% end %>
+      </div>
+    </fieldset>
+  </div>
+<% end %>

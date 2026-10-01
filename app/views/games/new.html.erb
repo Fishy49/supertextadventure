@@ -1,9 +1,12 @@
-<div class="mb-4">
-  <%= link_to "Back to tavern", tavern_path, class: "nav-link -ml-2" %>
+<div class="mb-4 -ml-2">
+  <%= link_to "Back to the tavern", tavern_path, class: "nav-link" %>
 </div>
 
-<h1 class="title text-center mb-6">Start a new game</h1>
+<div class="max-w-2xl">
+  <h1 class="title">Open a table</h1>
+  <p class="lede mt-2">Three short steps. You can change any of it later from the table page.</p>
 
-<div class="card">
-  <%= render "form", game: @game %>
+  <div class="mt-5">
+    <%= render "form", game: @game, wizard: @game.errors.empty? %>
+  </div>
 </div>

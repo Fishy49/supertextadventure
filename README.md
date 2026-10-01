@@ -52,10 +52,19 @@ The owner can create invite links from the **Invites** page (`/setup_tokens`):
 
 ## Game Modes
 
-All modes use the same interface which is a free-text field that allows the player to interact with the game.
+Both modes share one play screen: a transcript, a sidebar, and a prompt. They
+have different front doors.
 
-1. **Classic Text Adventure** - a JSON powered text adventure that defines an entire world. Rather than pitting your skills against an AI or a human, this is a deterministic text-adventure and the format of the JSON file supports complex and rich gameplay
-2. **Chat Mode** - A simple chat interface where a "host" is designated and "runs" the game while players talk their way through the game. The idea is that the host will run things similar to a D&D game but role-play as a text-parser.
+1. **Worlds** - classic text adventures the engine runs. A world is a JSON
+   file (or a World record built in the builder). The library lists every
+   world; a world's page lists your games in it and anyone's games with an
+   open seat. Starting a game is one card: solo, or with friends in a few
+   seats you share by invite link. Games are "Game 1", "Game 2" per player
+   per world unless you name them.
+2. **Tavern** - live games with a human host, called tables. Opening a table
+   is three short steps: name it, seats and who can sit down, house rules.
+   The table page carries the invite link and the seats. An AI narrator is
+   planned for this door.
 
 ## Current State of Development
 

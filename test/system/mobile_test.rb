@@ -18,7 +18,7 @@ class MobileTest < MobileSystemTestCase
     sign_in_as(@user)
     visit tavern_path
     assert_text "Ye Olde Tavern"
-    assert_link "Start a new game"
+    assert_link "Open a table"
   end
 
   test "game page has mobile nav on mobile" do

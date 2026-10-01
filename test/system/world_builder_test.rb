@@ -15,9 +15,11 @@ class WorldBuilderTest < ApplicationSystemTestCase
     assert_selector "#btnSave"
   end
 
-  test "worlds#show lands on the builder" do
+  test "the world page links its author to the builder" do
     visit world_url(worlds(:qa_test_world))
 
+    assert_text "Your games in this world"
+    click_on "Edit in the builder"
     assert_selector "#map"
   end
 

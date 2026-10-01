@@ -1,6 +1,13 @@
 # frozen_string_literal: true
 
 class World < ApplicationRecord
+  belongs_to :author, class_name: "User", optional: true
+  has_many :games, dependent: :nullify
+
+  # Listed worlds show in the library for everyone. Drafts show only to their author.
+  scope :listed, -> { where(listed: true) }
+  scope :visible_to, ->(user) { listed.or(where(author_id: user.id)) }
+
   validates :name, presence: true, uniqueness: true
   validates :world_data, presence: true
   validate :world_data_contract
@@ -12,24 +19,44 @@ class World < ApplicationRecord
 
   attr_accessor :skip_file_dump
 
+  # world_data, or an empty hash while a world is still being filled in.
+  def data
+    world_data.is_a?(Hash) ? world_data : {}
+  end
+
   def rooms
-    world_data["rooms"] || {}
+    data["rooms"] || {}
   end
 
   def items
-    world_data["items"] || {}
+    data["items"] || {}
   end
 
   def npcs
-    world_data["npcs"] || {}
+    data["npcs"] || {}
   end
 
   def creatures
-    world_data["creatures"] || {}
+    data["creatures"] || {}
   end
 
   def starting_room
-    world_data.dig("meta", "starting_room") || rooms.keys.first
+    data.dig("meta", "starting_room") || rooms.keys.first
+  end
+
+  def starting_room_name
+    rooms.dig(starting_room, "name")
+  end
+
+  # Optional ASCII art for the library card, kept in meta.cover.
+  def cover
+    data.dig("meta", "cover").presence
+  end
+
+  def editable_by?(user)
+    return false if user.nil?
+
+    user.is_owner? || author_id == user.id
   end
 
   # Errors from the shared world contract: [{ code:, path:, message: }]

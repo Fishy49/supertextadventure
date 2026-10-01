@@ -8,12 +8,13 @@
         <dl class="keys-list">
           <dt><%= kbd("?") %></dt><dd>This list</dd>
           <dt><%= kbd("/") %></dt><dd>Jump to the prompt, or the first field</dd>
+          <dt><%= kbd("h") %></dt><dd>Home</dd>
+          <dt><%= kbd("w") %></dt><dd>Worlds</dd>
           <dt><%= kbd("t") %></dt><dd>The tavern</dd>
           <% if current_user&.is_owner? %>
-            <dt><%= kbd("w") %></dt><dd>Worlds</dd>
             <dt><%= kbd("i") %></dt><dd>Invites</dd>
           <% end %>
-          <dt><%= kbd("n") %></dt><dd>New game, world, or invite, where there is one</dd>
+          <dt><%= kbd("n") %></dt><dd>New game, world, table, or invite, where there is one</dd>
           <dt><%= kbd("Esc") %></dt><dd>Leave a field, or close this</dd>
         </dl>
       </div>

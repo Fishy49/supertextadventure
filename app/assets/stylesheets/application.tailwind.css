@@ -444,3 +444,60 @@
     @apply text-term-danger;
   }
 }
+
+@layer components {
+  /* Choice cards: a radio you can read. The checked one lights up. */
+  .choice {
+    @apply relative flex flex-col gap-1.5 text-left px-4 py-3 border border-term-line rounded-sm bg-term-bg cursor-pointer;
+  }
+  .choice input[type="radio"] {
+    @apply sr-only;
+  }
+  .choice:hover {
+    @apply border-term-line-strong;
+  }
+  .choice:has(input:checked) {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .choice:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .choice.is-disabled {
+    @apply border-dashed text-term-dim cursor-not-allowed;
+  }
+  .choice-title {
+    @apply font-display text-2xl leading-none;
+  }
+
+  /* Wizard steps across the top of a form. */
+  .step {
+    @apply flex items-center gap-2 text-sm text-term-dim;
+  }
+  .step .n {
+    @apply inline-flex items-center justify-center w-[22px] h-[22px] border border-term-line-strong rounded-full text-xs;
+  }
+  .step.is-on {
+    @apply text-term-fg;
+  }
+  .step.is-on .n {
+    @apply border-term-accent text-term-accent;
+  }
+  .step.is-done .n {
+    @apply bg-term-accent-dim border-term-accent-dim text-term-bg;
+  }
+
+  /* Seats at a table, taken or open. */
+  .seat {
+    @apply flex items-center gap-3 px-3 py-2 border border-term-line bg-term-bg rounded-sm min-w-0;
+  }
+  .seat-empty {
+    @apply border-dashed text-term-dim;
+  }
+
+  /* A world's cover in the library: art if it has any, else its name. */
+  .cover {
+    @apply flex items-center justify-center text-center border border-term-line bg-term-bg rounded-sm p-3 min-h-[96px];
+  }
+}

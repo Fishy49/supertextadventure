@@ -13,7 +13,7 @@ class SessionsController < ApplicationController
       reset_session
       session[:user_id] = user.id
       OnboardingService.create_for(user)
-      redirect_to tavern_url, notice: t(:login_successful)
+      redirect_to home_url, notice: t(:login_successful)
     else
       redirect_to root_url, notice: t(:invalid_login)
     end

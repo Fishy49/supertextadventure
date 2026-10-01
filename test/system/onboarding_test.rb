@@ -11,13 +11,13 @@ class OnboardingTest < ApplicationSystemTestCase
     end
   end
 
-  test "new player sees onboarding game after login" do
+  test "new player sees onboarding game on the home page after login" do
     player = users(:player1)
     sign_in_as(player)
 
-    assert_text "Ye Olde Tavern"
+    assert_text "Continue"
     assert_text "#{player.username}'s First Adventure"
-    assert_selector "span", text: "Hosting"
+    assert_text "in The Tipsy Dragon"
   end
 
   test "onboarding game is playable" do
@@ -34,7 +34,7 @@ class OnboardingTest < ApplicationSystemTestCase
     player = users(:owner)
     sign_in_as(player)
 
-    assert_text "Ye Olde Tavern"
+    assert_text "Pick up where you left off"
     assert_no_text "First Adventure"
   end
 
@@ -54,21 +54,17 @@ class OnboardingTest < ApplicationSystemTestCase
     click_on "Login"
     assert_text "Thou hath loggethed in!"
 
-    assert_text "Ye Olde Tavern"
+    assert_text "Continue"
     assert_text "newadventurer's First Adventure"
   end
 
-  test "game creation from tavern lands in game view" do
+  test "starting a game from a world page lands in the game" do
     sign_in_as(users(:owner))
-    visit tavern_url
-    click_on "Start a new game"
+    visit world_path(World.find_by!(name: "The Tipsy Dragon"))
+    click_on "New game"
+    click_on "Start playing"
 
-    fill_in "game[name]", with: "My Test Adventure"
-    select "Classic Mode", from: "game[game_type]"
-    select "The Tipsy Dragon", from: "game[world_id]"
-    click_on "Create game"
-
-    assert_text "My Test Adventure"
+    assert_text "The Tipsy Dragon"
     assert_selector ".terminal-input"
   end
 

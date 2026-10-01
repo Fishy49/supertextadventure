@@ -26,7 +26,12 @@
 <% end %>
 
 <% content_for :sidebar do %>
-  <h2 class="title-sm text-center mb-3"><%= @game.name %></h2>
+  <% if @game.classic? && @game.world %>
+    <h2 class="title-sm text-center"><%= @game.world.name %></h2>
+    <p class="text-center text-sm text-term-dim mb-3"><%= @game.name %><%= ", #{game_mode_label(@game, current_user).downcase}" unless @game.solo? %></p>
+  <% else %>
+    <h2 class="title-sm text-center mb-3"><%= @game.name %></h2>
+  <% end %>
 
   <div class="mb-5">
     <%= render "current_context", game: @game %>
@@ -55,6 +60,9 @@
       </div>
 
       <div data-sidebar-tabs-target="panel" data-sidebar-tabs-name="players" role="tabpanel" class="hidden">
+        <% if @game.max_players > 1 %>
+          <p class="text-xs text-term-dim mb-3"><%= seats_label(@game) %>. <%= link_to "Invite link", game_lobby_path(id: @game.uuid), data: { "turbo-frame": "_top" } %></p>
+        <% end %>
         <% if @game.host?(current_user) %>
           <div class="grid grid-cols-2 gap-2 mb-3">
             <%= form_with(scope: :game_user, url: game_users_mute_or_unmute_path(game_id: @game.id), method: :patch) do |form| %>

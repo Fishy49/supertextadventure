@@ -9,13 +9,15 @@ module ChromeHelper
   # last entry is the current directory and is drawn without a link. The
   # record is whatever the page is about: a game, a world, or a user.
   def shell_path(record: nil)
-    [[HOME, logged_in? ? tavern_path : root_path]] + shell_path_crumbs(record)
+    [[HOME, logged_in? ? home_path : root_path]] + shell_path_crumbs(record)
   end
 
   def shell_path_crumbs(record)
     case controller_path
+    when "home" then []
     when "games" then game_crumbs(record)
     when "worlds" then world_crumbs(record)
+    when "worlds/games" then world_crumbs(record&.world) + [["new-game", nil]]
     when "users" then user_crumbs(record)
     when "setup_tokens" then [["invites", setup_tokens_path]]
     else request.path.split("/").compact_blank.map { |segment| [segment, nil] }
@@ -63,25 +65,28 @@ module ChromeHelper
 
   private
 
+    # A table lives under the tavern; a classic game lives under its world.
     def game_crumbs(game)
-      crumbs = [["tavern", tavern_path]]
-      return crumbs if action_name == "index"
+      return [["tavern", tavern_path], ["new", nil]] if %w[new create].include?(action_name)
+      return [["tavern", tavern_path]] unless game&.persisted?
 
-      if %w[new create].include?(action_name)
-        crumbs << ["new", nil]
-      elsif game&.persisted?
-        crumbs << [shell_slug(game.name), game_path(id: game.uuid)]
-        crumbs << [action_name, nil] if %w[edit update lobby].include?(action_name)
-      end
+      crumbs = if game.classic? && game.world
+                 [["worlds", worlds_path], [shell_slug(game.world.name), world_path(game.world)]]
+               else
+                 [["tavern", tavern_path]]
+               end
+      crumbs << [shell_slug(game.name), game_path(id: game.uuid)]
+      crumbs << [action_name, nil] if %w[edit update lobby].include?(action_name)
       crumbs
     end
 
     def world_crumbs(world)
       crumbs = [["worlds", worlds_path]]
-      if %w[new create].include?(action_name)
+      if %w[new create].include?(action_name) && controller_path == "worlds"
         crumbs << ["new", nil]
       elsif world&.persisted?
-        crumbs << [shell_slug(world.name), nil]
+        crumbs << [shell_slug(world.name), world_path(world)]
+        crumbs << [action_name, nil] if %w[edit update].include?(action_name) && controller_path == "worlds"
       end
       crumbs
     end

@@ -1,0 +1,79 @@
+<div class="mb-4 -ml-2">
+  <%= link_to "Back to #{@world.name}", world_path(@world), class: "nav-link" %>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-[minmax(0,620px)_minmax(0,1fr)] gap-10 items-start">
+  <div>
+    <h1 class="title">New game</h1>
+    <p class="lede mt-2">in <%= @world.name %></p>
+
+    <%= form_with(url: world_games_path(@world), scope: :game, method: :post, class: "card p-6 mt-5 space-y-6", data: { controller: "game-wizard", "turbo-frame": "_top" }) do |f| %>
+      <% if @game.errors.any? %>
+        <div class="border border-term-danger text-term-danger rounded-sm px-3 py-2 text-sm">
+          <ul class="list-disc list-inside">
+            <% @game.errors.full_messages.each do |message| %>
+              <li><%= message %></li>
+            <% end %>
+          </ul>
+        </div>
+      <% end %>
+
+      <div>
+        <label>Who is playing?</label>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label class="choice">
+            <%= f.radio_button :mode, "solo", checked: @mode == "solo", data: { game_wizard_target: "mode", action: "change->game-wizard#toggle" } %>
+            <span class="choice-title">Solo</span>
+            <span class="text-sm text-term-dim">Just you and the engine. Leave any time and pick it up later.</span>
+          </label>
+          <label class="choice">
+            <%= f.radio_button :mode, "friends", checked: @mode == "friends", data: { game_wizard_target: "mode", action: "change->game-wizard#toggle" } %>
+            <span class="choice-title">With friends</span>
+            <span class="text-sm text-term-dim">Open seats and share a link. Everyone explores the same world together.</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="space-y-5 hidden" data-game-wizard-target="friends">
+        <div>
+          <%= f.label :max_players, "Seats, including you" %>
+          <div class="flex items-center gap-3">
+            <%= f.number_field :max_players, value: @game.max_players || 4, min: 2, max: Worlds::GamesController::MAX_SEATS, class: "w-24" %>
+            <span class="text-sm text-term-dim">Up to <%= Worlds::GamesController::MAX_SEATS %>. You can close open seats later.</span>
+          </div>
+        </div>
+        <div>
+          <label>Who can sit down?</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="choice choice-sm">
+              <%= f.radio_button :join_policy, "invite_only", checked: true %>
+              <span>Invite link only</span>
+              <span class="text-sm text-term-dim">You share the link. Nobody else sees the game.</span>
+            </label>
+            <label class="choice choice-sm">
+              <%= f.radio_button :join_policy, "listed" %>
+              <span>Anyone</span>
+              <span class="text-sm text-term-dim">Listed on the world page until the seats fill.</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <%= f.label :name, "Call this game (optional)" %>
+        <%= f.text_field :name, value: @game.name, placeholder: "Game #{@next_number}" %>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <%= f.submit "Start playing", class: "button button-primary button-lg" %>
+        <%= link_to "Cancel", world_path(@world), class: "button button-quiet" %>
+      </div>
+
+      <p class="text-sm text-term-dim hidden" data-game-wizard-target="friends">You start right away. The invite link is in the Players tab, and friends who join start in the same room as you.</p>
+    <% end %>
+  </div>
+
+  <aside class="hidden md:block pt-16">
+    <p class="text-sm text-term-dim max-w-[40ch]">You start in <%= @world.starting_room_name || "the first room" %>. Hit points are tracked, 10 to begin with. That is the world's call, not a setting here.</p>
+  </aside>
+</div>

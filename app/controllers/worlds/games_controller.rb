@@ -10,6 +10,10 @@ module Worlds
     before_action :set_world
 
     def new
+      unless @world.playable?
+        return redirect_to world_path(@world), alert: "This world needs fixing before it can be played."
+      end
+
       @mode = "solo"
       @game = @world.games.build(created_by: current_user.id, max_players: 4)
       @next_number = next_number

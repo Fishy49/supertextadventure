@@ -3,6 +3,7 @@
 </div>
 
 <%= render(NoticeComponent.new(message: notice)) if notice %>
+<% problems = @world.engine_problems %>
 
 <section class="grid grid-cols-1 md:grid-cols-[260px_minmax(0,1fr)] gap-8 mb-10">
   <div class="cover min-h-[200px]">
@@ -30,8 +31,23 @@
       <dt class="text-term-dim">By</dt><dd><%= world_author_name(@world) %>, updated <%= time_ago_in_words(@world.updated_at) %> ago</dd>
     </dl>
 
+    <% if problems.any? %>
+      <div class="border border-term-amber text-term-amber rounded-sm px-3 py-2 text-sm">
+        <p>This world needs fixing before it can be played. <%= pluralize(problems.size, "problem") %>:</p>
+        <ul class="list-disc list-inside mt-1">
+          <% problems.first(5).each do |problem| %>
+            <li><%= problem %></li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+
     <div class="flex items-center gap-2 flex-wrap mt-1">
-      <%= link_to new_world_game_path(@world), class: "button button-primary button-lg", data: { hotkey: "n" } do %>New game <%= key_cap("n") %><% end %>
+      <% if problems.empty? %>
+        <%= link_to new_world_game_path(@world), class: "button button-primary button-lg", data: { hotkey: "n" } do %>New game <%= key_cap("n") %><% end %>
+      <% else %>
+        <span class="button button-lg opacity-50 cursor-not-allowed" aria-disabled="true">New game</span>
+      <% end %>
       <% if can?(:update, @world) %>
         <%= link_to "Edit in the builder", edit_world_path(@world), class: "button button-quiet" %>
         <%= button_to(@world.listed? ? "Unlist" : "List in the library", world_path(@world), method: :patch, params: { world: { listed: !@world.listed } }, class: "button button-quiet", form: { class: "m-0" }) %>

@@ -42,6 +42,15 @@ class GameTest < ActiveSupport::TestCase
     assert_empty Game.joinable_by_user(users(:owner)), "your own games are not joinable"
   end
 
+  test "a classic game refuses a world the engine cannot run, and leaves nothing behind" do
+    game = Game.new(created_by: users(:player1).id, game_type: :classic, world: worlds(:one), max_players: 1)
+
+    assert_no_difference "Game.count" do
+      assert_not game.save
+    end
+    assert_match(/needs fixing in the builder/, game.errors.full_messages.join)
+  end
+
   test "seats cannot exceed the limit" do
     game = Game.new(created_by: users(:owner).id, game_type: :chat, name: "Crowd", max_players: Game::SEAT_LIMIT + 1)
     assert_not game.valid?

@@ -14,7 +14,9 @@
   </div>
   <p class="text-xs text-term-dim"><%= world_facts(world) %></p>
   <div class="flex items-center justify-between gap-2 mt-auto">
-    <% if !world.listed? %>
+    <% if !world.playable? %>
+      <span class="badge"><span class="dot bg-term-danger" aria-hidden="true"></span>Needs fixing</span>
+    <% elsif !world.listed? %>
       <span class="badge"><span class="dot bg-term-amber" aria-hidden="true"></span>Draft, only you see it</span>
     <% elsif games_in_progress.positive? %>
       <span class="badge"><span class="dot bg-term-accent" aria-hidden="true"></span><%= pluralize(games_in_progress, "game") %> in progress</span>

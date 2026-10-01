@@ -42,12 +42,13 @@ class Game < ApplicationRecord
   before_validation :assign_default_name, on: :create, if: :classic?
   before_create :set_uuid
 
+  # Inside the create transaction, so a world the engine rejects leaves no half-made game behind.
+  after_create :setup_classic_game, if: :classic?
   after_save :broadcast_context, if: :saved_change_to_current_context?
   after_save :dump_game_state_to_file, if: :should_dump_game_state?
 
-  after_create_commit :setup_classic_game, if: :classic?
-
   validates :created_by, presence: true
+  validate :world_must_be_playable, on: :create, if: :classic?
   validates :name, presence: true, uniqueness: { scope: %i[created_by world_id], case_sensitive: false }
   validates :max_players, numericality: { only_integer: true, in: 1..SEAT_LIMIT }
 
@@ -270,6 +271,18 @@ class Game < ApplicationRecord
 
     def set_uuid
       self.uuid = SecureRandom.uuid
+    end
+
+    # Catch a world the engine would choke on here, with a readable message,
+    # instead of halfway through setup.
+    def world_must_be_playable
+      playable_world = world || World.first
+      return errors.add(:world, "is missing. Build one first.") if playable_world.nil?
+
+      problems = playable_world.engine_problems
+      return if problems.empty?
+
+      errors.add(:world, "needs fixing in the builder before it can be played: #{problems.join('; ')}")
     end
 
     # Classic games are "Game 1", "Game 2" per player per world unless named.

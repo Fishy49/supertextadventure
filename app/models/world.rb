@@ -64,6 +64,17 @@ class World < ApplicationRecord
     ClassicGame::WorldValidator.new(world_data).errors
   end
 
+  # Everything the engine would refuse to run: the contract, plus its own checks.
+  def engine_problems
+    return ["the world has no data yet"] if data.blank?
+
+    ClassicGame::Engine.validate_world_data(data)
+  end
+
+  def playable?
+    engine_problems.empty?
+  end
+
   private
 
     def set_default_world_data

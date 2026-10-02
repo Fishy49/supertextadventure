@@ -51,6 +51,10 @@ class KeyboardTest < ApplicationSystemTestCase
     find("h1", text: "Ye Olde Tavern").click
     find("body").send_keys("i")
     assert_current_path setup_tokens_path
+
+    find("h1", text: "Invites").click
+    find("body").send_keys("h")
+    assert_current_path home_path
   end
 
   test "keys stay quiet inside a field" do

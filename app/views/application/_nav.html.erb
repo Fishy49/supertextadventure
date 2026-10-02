@@ -1,6 +1,7 @@
 <%# The site menu. Rendered in the header and again in the footer; the key caps show once keyboard mode is on. %>
 <nav class="flex items-center gap-1" aria-label="<%= local_assigns.fetch(:label, "Site") %>">
   <% if logged_in? %>
+    <%= link_to home_path, class: "nav-link #{'is-current' if controller_path == 'home'}", data: { hotkey: "h" } do %><%= key_cap("h") %>Home<% end %>
     <%= link_to worlds_path, class: "nav-link #{'is-current' if controller_path.start_with?('worlds')}", data: { hotkey: "w" } do %><%= key_cap("w") %>Worlds<% end %>
     <%= link_to tavern_path, class: "nav-link #{'is-current' if controller_path == 'games'}", data: { hotkey: "t" } do %><%= key_cap("t") %>Tavern<% end %>
     <% if current_user.is_owner? %>

@@ -285,9 +285,9 @@
   .game-message {
     @apply py-1;
   }
-  /* One exchange is what you typed and what came back. The command sits right
-     under the last output, like a prompt line; the reply gets a blank line. */
-  .player-message + .game-message:not(.player-message) {
+  /* One exchange is what you typed and what came back. The reply sits right
+     under the command; the next prompt line gets a blank line above it. */
+  .game-message:not(.player-message) + .player-message {
     @apply mt-4;
   }
   .host-message {

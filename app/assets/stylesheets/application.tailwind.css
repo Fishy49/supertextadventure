@@ -285,6 +285,11 @@
   .game-message {
     @apply py-1;
   }
+  /* One exchange is what you typed and what came back. The command sits right
+     under the last output, like a prompt line; the reply gets a blank line. */
+  .player-message + .game-message:not(.player-message) {
+    @apply mt-4;
+  }
   .host-message {
     @apply text-term-fg;
   }

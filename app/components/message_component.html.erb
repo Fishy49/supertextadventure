@@ -1,9 +1,45 @@
-<div class="<%= container_classes %>"  id="<%= dom_id(@message) %>">
-	<% if @message.event? %>
-		<%= render(EventMessageComponent.new(@message)) %>
-	<% elsif @message.host_message? %>
-		<%= simple_format(@message.content) %>
-	<% elsif @message.player_message? %>
-		<span class="text-term-dim"><%= @message.display_name %></span> <span class="font-display text-lg leading-none">/&gt;</span> <%= @message.content %>
-	<% end %>
+<div class="<%= container_classes %>" id="<%= dom_id(@message) %>">
+  <% if @message.event? %>
+    <%= render(EventMessageComponent.new(@message)) %>
+  <% elsif @message.host_message? %>
+    <% blocks.each do |block| %>
+      <% case block.role %>
+      <% when :title %>
+        <h3 class="t-title"><%= block.text %></h3>
+      <% when :banner %>
+        <h3 class="<%= classes('t-banner', 'is-over': block.text == 'Game over') %>"><%= block.text %></h3>
+      <% when :exits %>
+        <p class="t-exits"><span class="t-label">Exits:</span>
+          <% block.names.each_with_index do |name, index| %>
+            <%= command_link(name, block.commands[index], "t-exit") %><%= "," unless index == block.names.size - 1 %>
+          <% end %>
+        </p>
+      <% when :listing %>
+        <p class="t-listing"><span class="t-label"><%= block.label %>:</span>
+          <% block.names.each_with_index do |name, index| %>
+            <%= command_link(name, block.commands[index], "t-noun") %><%= "," unless index == block.names.size - 1 %>
+          <% end %>
+        </p>
+      <% when :choices %>
+        <p class="t-choices"><span class="t-label"><%= block.label %></span>
+          <% block.names.each_with_index do |name, index| %>
+            <%= command_link(name.downcase, block.commands[index], "t-exit") %><%= "," unless index == block.names.size - 1 %>
+          <% end %>
+        </p>
+      <% when :dialogue %>
+        <p class="t-dialogue"><span class="t-speaker"><%= block.speaker %> says:</span> "<%= narration_html(block.quote) %>"</p>
+      <% when :hint %>
+        <% before, after = block.text.split(block.names.first, 2) %>
+        <p class="t-hint"><%= before %><%= command_link(block.names.first.downcase, block.commands.first, "t-exit") %><%= after %></p>
+      <% when :refusal %>
+        <p class="t-refusal"><%= narration_html(block.text) %></p>
+      <% when :combat %>
+        <p><%= narration_html(block.text, numbers: true) %></p>
+      <% else %>
+        <p><%= narration_html(block.text) %></p>
+      <% end %>
+    <% end %>
+  <% elsif @message.player_message? %>
+    <span class="text-term-dim"><%= @message.display_name %></span> <span class="font-display text-lg leading-none">/&gt;</span> <%= @message.content %>
+  <% end %>
 </div>

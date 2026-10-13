@@ -18,8 +18,9 @@ module QaWorld
       find(".terminal-input").send_keys("talk to innkeeper about tower", :return)
       assert_text "tower can be unlocked"
 
+      # The square's title is already on the page from the opening; wait for the second one.
       find(".terminal-input").send_keys("go west", :return)
-      assert_text "Town Square"
+      assert_selector ".t-title", text: "Town Square", count: 2
 
       # Go north to tower top
       find(".terminal-input").send_keys("go north", :return)
@@ -31,7 +32,7 @@ module QaWorld
 
       # Go back south to town square
       find(".terminal-input").send_keys("go south", :return)
-      assert_text "Town Square"
+      assert_selector ".t-title", text: "Town Square", count: 3
 
       # Go west to market
       find(".terminal-input").send_keys("go west", :return)

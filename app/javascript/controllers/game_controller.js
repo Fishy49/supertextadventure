@@ -67,48 +67,52 @@ export default class extends Controller {
   }
 
   capture_input(e) {
+    if(e.keyCode != 13){ return }
 
-    if(e.keyCode == 13){
-      e.preventDefault()
+    e.preventDefault()
+    this.send_command(e.target.textContent.trim())
+  }
 
-      let error_for_mute_flag = false;
+  // Runs a command as if it had been typed: the prompt clears (remembering
+  // the text for the up arrow), client hints go away, and the text posts as
+  // a message. Clicked words in the transcript come through here too.
+  send_command(inputText){
+    if(inputText === ""){ return false }
 
-      if(!this.is_host()){
-        this.gameUserOutlets.forEach(player => {
-          if(player.idValue.toString() == this.userIdValue && player.mutedValue == true){
-            error_for_mute_flag = true;
-          }
-        })
-      }
-
-      if(error_for_mute_flag){
-        this.show_error("You are muted!", true)
-        return false;
-      }
-
-      let inputText = e.target.textContent.trim()
-
-      if(inputText === ""){ return false; }
-
-      if(this.gameTypeValue === "classic" && ["i", "inv", "inventory"].includes(inputText.toLowerCase())){
-        window.stimulus_controller("terminalInput", "terminal").clear_input()
-        this.show_client_message("Thine inventory is innith thine sidebar!")
-        return false
-      }
-
-      this.clear_client_messages()
-      window.stimulus_controller("terminalInput", "terminal").clear_input()
-      this.errorTarget.style.display = "none"
-
-      let game_payload = {
-        message: {
-          game_id: this.idValue,
-          game_user_id: this.userIdValue,
-          content: inputText
-        }
-      }
-      post("/messages", { body: game_payload, responseKind: "turbo-stream" })
+    if(!this.is_host() && this.muted()){
+      this.show_error("You are muted!", true)
+      return false
     }
+
+    const terminal = window.stimulus_controller("terminalInput", "terminal")
+    terminal.set_input(inputText)
+
+    if(this.gameTypeValue === "classic" && ["i", "inv", "inventory"].includes(inputText.toLowerCase())){
+      terminal.clear_input()
+      this.show_client_message("Thine inventory is innith thine sidebar!")
+      return false
+    }
+
+    this.clear_client_messages()
+    terminal.clear_input()
+    terminal.refocus()
+    this.errorTarget.style.display = "none"
+
+    let game_payload = {
+      message: {
+        game_id: this.idValue,
+        game_user_id: this.userIdValue,
+        content: inputText
+      }
+    }
+    post("/messages", { body: game_payload, responseKind: "turbo-stream" })
+    return true
+  }
+
+  muted(){
+    return this.gameUserOutlets.some((player) => {
+      return player.idValue.toString() == this.userIdValue && player.mutedValue == true
+    })
   }
 
   show_error(text, fade){

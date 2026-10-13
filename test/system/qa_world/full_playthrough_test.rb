@@ -128,7 +128,7 @@ module QaWorld
         # leads_to chain: rumors unlocks cellar subtopic
         cmd "talk to innkeeper about rumors"
         assert_text "lurking in the cellar"
-        assert_text "You could ask about: cellar."
+        assert_text "You could ask about: cellar"
 
         cmd "talk to innkeeper about cellar"
         assert_text "cellar entrance"

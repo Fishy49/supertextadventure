@@ -55,6 +55,12 @@ The owner can create invite links from the **Invites** page (`/setup_tokens`):
 Both modes share one play screen: a transcript, a sidebar, and a prompt. They
 have different front doors.
 
+The engine speaks plain text, and the transcript gives that text roles: a room
+name is set as a title, a character's line as speech, a refusal is dimmed, and
+the exits and things in a room are words you can click to type the command for
+them. The parser stays the only way into the engine; a click just types.
+`TranscriptBlocks` is the one place that knows the engine's text conventions.
+
 1. **Worlds** - classic text adventures the engine runs. A world is a JSON
    file (or a World record built in the builder). The library lists every
    world; a world's page lists your games in it and anyone's games with an

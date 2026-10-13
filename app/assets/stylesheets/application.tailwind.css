@@ -306,6 +306,48 @@
     @apply border border-term-amber text-term-amber rounded-sm;
   }
 
+  /* Output roles. The engine speaks in plain text; the transcript gives each
+     kind of line its own weight so a room reads as a room, a guard's line
+     reads as speech, and a refusal does not shout. */
+  .t-title {
+    @apply font-display text-2xl leading-none text-term-fg mt-1 mb-2;
+  }
+  .t-banner {
+    @apply font-display text-2xl leading-none text-term-amber mt-1 mb-2;
+  }
+  .t-banner.is-over {
+    @apply text-term-danger;
+  }
+  .t-label {
+    @apply text-term-dim;
+  }
+  .t-exits, .t-listing, .t-choices {
+    @apply mt-2;
+  }
+  .t-hint {
+    @apply text-sm text-term-dim mt-2;
+  }
+  .t-refusal {
+    @apply text-term-dim;
+  }
+  .t-speaker {
+    @apply text-term-dim;
+  }
+  .t-number {
+    @apply text-term-amber;
+  }
+  /* Words that are also commands. Exits take the phosphor because moving is
+     what you do; things in the room stay in the page's own voice. */
+  .t-link {
+    @apply inline bg-transparent border-0 p-0 m-0 font-mono text-base leading-none cursor-pointer underline decoration-dotted underline-offset-4 hover:decoration-solid focus-visible:outline focus-visible:outline-1 focus-visible:outline-term-accent focus-visible:outline-offset-2;
+  }
+  .t-exit {
+    @apply text-term-accent;
+  }
+  .t-noun {
+    @apply text-term-fg;
+  }
+
   /* The prompt line. */
   .prompt {
     @apply font-display text-xl leading-none text-term-accent whitespace-nowrap;

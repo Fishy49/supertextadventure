@@ -53,7 +53,7 @@ module QaWorld
 
       find(".terminal-input").send_keys("look", :return)
       assert_text "narrow passage"
-      assert_text "EAST"
+      assert_selector ".t-exits .t-exit", text: "east"
     end
 
     test "flee exits combat" do
@@ -94,7 +94,7 @@ module QaWorld
 
         # The square's banner is already on the page from the opening; wait for the second one.
         find(".terminal-input").send_keys("go west", :return)
-        assert_text "=== Town Square ===", count: 2
+        assert_selector ".t-title", text: "Town Square", count: 2
 
         find(".terminal-input").send_keys("go south", :return)
         assert_text "The Cave"

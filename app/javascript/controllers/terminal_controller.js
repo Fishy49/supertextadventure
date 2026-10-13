@@ -48,6 +48,19 @@ export default class extends Controller {
     this.inputTarget.textContent = ""
   }
 
+  set_input(text) {
+    this.inputTarget.textContent = text
+  }
+
+  // Bring the caret back to the prompt after a click elsewhere, except on
+  // small screens where focusing would raise the keyboard over the page.
+  refocus() {
+    if (!window.matchMedia("(min-width: 768px)").matches) { return }
+
+    this.inputTarget.focus()
+    window.placeCaretAtEnd(this.inputTarget)
+  }
+
   set_prompt(promptValue) {
     this.promptTarget.textContent = promptValue
   }

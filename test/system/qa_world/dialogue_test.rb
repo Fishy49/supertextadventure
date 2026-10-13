@@ -61,7 +61,7 @@ module QaWorld
 
       find(".terminal-input").send_keys("talk to innkeeper about rumors", :return)
       assert_text "lurking in the cellar"
-      assert_text "You could ask about: cellar."
+      assert_text "You could ask about: cellar"
     end
 
     test "leads_to locked subtopic shows locked_text" do

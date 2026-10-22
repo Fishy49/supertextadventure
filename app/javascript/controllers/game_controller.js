@@ -41,15 +41,33 @@ export default class extends Controller {
       }
     });
 
-    const callback = (mutationsList, observer) => {
+    // Follow new text when the reader is at the bottom or just sent a
+    // command. Otherwise leave them where they are and offer a way down.
+    this.atBottom = true
+    this.forceScroll = false
+    targetNode.addEventListener('scroll', () => {
+      this.atBottom = targetNode.scrollHeight - targetNode.scrollTop - targetNode.clientHeight < 48
+      if(this.atBottom){
+        this.hide_new_below()
+      } else {
+        this.forceScroll = false
+      }
+    })
+
+    const callback = (mutationsList) => {
       for(const mutation of mutationsList) {
-        if (mutation.type === 'childList' && targetNode.querySelectorAll('.game-message').length != this.message_count) {
-          this.message_count = targetNode.querySelectorAll('.game-message').length
-          if(this.scrollPosition == 'last' && targetNode.querySelectorAll('.game-message').length > 0){
-            targetNode.scrollTo(0, targetNode.scrollHeight)
-          }
-        } else if (mutation.type == 'childList' && this.scrollPosition == 'last') {
+        if(mutation.type !== 'childList'){ continue }
+
+        const count = targetNode.querySelectorAll('.game-message').length
+        const grew = count != this.message_count
+        this.message_count = count
+
+        if(this.scrollPosition != 'last'){ continue }
+
+        if(this.forceScroll || this.atBottom){
           targetNode.scrollTo(0, targetNode.scrollHeight)
+        } else if(grew) {
+          this.show_new_below()
         }
       }
     }
@@ -96,6 +114,7 @@ export default class extends Controller {
     this.clear_client_messages()
     terminal.clear_input()
     terminal.refocus()
+    this.forceScroll = true
     this.errorTarget.style.display = "none"
 
     let game_payload = {
@@ -139,6 +158,14 @@ export default class extends Controller {
       div.classList.add("opacity-0")
       setTimeout(() => div.remove(), 500)
     }, 4000)
+  }
+
+  show_new_below(){
+    document.getElementById("new-below")?.classList.remove("hidden")
+  }
+
+  hide_new_below(){
+    document.getElementById("new-below")?.classList.add("hidden")
   }
 
   clear_client_messages(){

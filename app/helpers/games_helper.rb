@@ -30,6 +30,21 @@ module GamesHelper
     game.world_snapshot.dig("rooms", room_id.to_s, "name")
   end
 
+  # The status line: where you are on the left, the numbers on the right.
+  # Classic games show your room, the turn, and your health; tables show
+  # the table and its seats.
+  def play_status(game, user)
+    return { room: game.name, seats: seats_label(game) } unless game.classic?
+
+    state = game.player_state(user.id)
+    {
+      room: game_where(game, user) || game.world&.name || game.name,
+      turn: game.turn_count,
+      hp: (state["health"] if game.enable_hp?),
+      max_hp: state["max_health"]
+    }
+  end
+
   def last_played_label(game)
     "#{time_ago_in_words(game.updated_at)} ago"
   end

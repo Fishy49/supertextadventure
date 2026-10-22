@@ -106,14 +106,16 @@
      the prompt under the transcript, and the footer across the bottom. */
   .grid-areas-layout {
     grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
     grid-template-areas:
       "header header"
+      "status sidebar"
       "message-container sidebar"
       "message-form sidebar"
       "footer footer";
   }
   .grid-in-header { grid-area: header; }
+  .grid-in-status { grid-area: status; }
   .grid-in-message-container { grid-area: message-container; }
   .grid-in-message-form { grid-area: message-form; }
   .grid-in-sidebar { grid-area: sidebar; }
@@ -121,9 +123,10 @@
 
   .grid-areas-mobile {
     grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr auto;
+    grid-template-rows: auto auto 1fr auto;
     grid-template-areas:
       "header"
+      "status"
       "message-container"
       "message-form";
   }
@@ -348,6 +351,37 @@
     @apply text-term-fg;
   }
 
+  /* The status line: where you are on the left, the numbers on the right.
+     Thin and always on screen, like the bar at the top of an Infocom game. */
+  .status-strip {
+    @apply flex items-center justify-between gap-4 px-4 h-8 text-sm text-term-dim border-b border-term-line bg-term-panel whitespace-nowrap overflow-hidden;
+  }
+  .status-room {
+    @apply text-term-fg truncate;
+  }
+  .status-right {
+    @apply flex items-center gap-4 shrink-0;
+  }
+  .status-right b {
+    @apply font-normal text-term-fg;
+  }
+  .status-hp.is-changed b {
+    animation: hp-pulse 350ms steps(2, start) 3;
+  }
+
+  /* What arrived while you were away, and a way down to it when new text
+     lands while you are reading further up. */
+  .t-away {
+    @apply flex items-center gap-3 my-3 text-xs text-term-amber;
+  }
+  .t-away::before, .t-away::after {
+    content: '';
+    @apply flex-1 border-t border-term-amber opacity-40;
+  }
+  .new-below {
+    @apply sticky bottom-2 mx-auto mt-3 bg-term-bg;
+  }
+
   /* The prompt line. */
   .prompt {
     @apply font-display text-xl leading-none text-term-accent whitespace-nowrap;
@@ -552,4 +586,8 @@
   .cover {
     @apply flex items-center justify-center text-center border border-term-line bg-term-bg rounded-sm p-3 min-h-[96px];
   }
+}
+
+@keyframes hp-pulse {
+  50% { color: var(--amber); }
 }

@@ -1,0 +1,16 @@
+<%# Where you are, always on screen. Location on the left, numbers on the right. %>
+<% status = play_status(game, user) %>
+<div id="status_<%= user.id %>" class="status-strip" data-controller="status" data-status-room-value="<%= status[:room] %>" data-status-hp-value="<%= status[:hp] %>" data-status-game-value="<%= game.id %>">
+  <span class="status-room"><%= status[:room] %></span>
+  <span class="status-right">
+    <% if status[:turn] %>
+      <span>turn <b><%= status[:turn] %></b></span>
+    <% end %>
+    <% if status[:hp] %>
+      <span class="status-hp" data-status-target="hp"><b><%= status[:hp] %></b>/<%= status[:max_hp] %> hp</span>
+    <% end %>
+    <% if status[:seats] %>
+      <span><%= status[:seats] %></span>
+    <% end %>
+  </span>
+</div>

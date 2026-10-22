@@ -21,6 +21,10 @@
       <%= render "header", cursor: controller_name != "games" %>
     </header>
 
+    <div class="grid-in-status">
+      <%= yield :status %>
+    </div>
+
     <div class="grid-in-message-container terminal-scrollbars overflow-y-auto px-4 py-3" data-controller="scroll" data-scroll-target="container" data-action="scroll->scroll#load_messages">
       <%= yield %>
     </div>

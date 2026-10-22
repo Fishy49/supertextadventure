@@ -9,15 +9,20 @@
   <%= turbo_stream_from(@game, :players) %>
 <% end %>
 
+<% content_for :status do %>
+  <%= render "games/status", game: @game, user: current_user %>
+<% end %>
+
 <div id="message-content-wrapper" class="invisible max-w-3xl">
   <%= render "/messages/pager", game: @game, pagy: @pagy %>
 
-  <div id="game-messages" class="relative" data-controller="transcript">
+  <div id="game-messages" class="relative" data-controller="transcript" data-transcript-game-id-value="<%= @game.id %>">
     <%= turbo_frame_tag(:messages) do %>
       <% @messages.reverse.each do |message| %>
         <%= render "/messages/message", message: message %>
       <% end %>
     <% end %>
+    <button type="button" id="new-below" class="new-below button button-sm hidden" data-action="click->transcript#jump">New text below</button>
   </div>
 </div>
 

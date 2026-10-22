@@ -61,6 +61,13 @@ the exits and things in a room are words you can click to type the command for
 them. The parser stays the only way into the engine; a click just types.
 `TranscriptBlocks` is the one place that knows the engine's text conventions.
 
+Above the transcript sits the status line: your room on the left, the turn
+and your health on the right (a table shows its name and seats). It updates
+after every command, the tab title follows the room, and the health number
+flashes once when it changes. Coming back to a game marks what arrived while
+you were away, and new text that lands while you are reading further up does
+not drag you down; a "New text below" button offers the way.
+
 1. **Worlds** - classic text adventures the engine runs. A world is a JSON
    file (or a World record built in the builder). The library lists every
    world; a world's page lists your games in it and anyone's games with an

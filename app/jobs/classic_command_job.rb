@@ -68,5 +68,13 @@ class ClassicCommandJob < ApplicationJob
       game_user.broadcast_replace_to(game, :host_players, target: "player_inventory_#{user.id}",
                                                           partial: "/games/inventory",
                                                           locals: { game: game, user: user })
+
+      # The status line is yours alone: your room, your health, the turn.
+      game_user.broadcast_replace_to(game, :players, target: "status_#{user.id}",
+                                                     partial: "/games/status",
+                                                     locals: { game: game, user: user })
+      game_user.broadcast_replace_to(game, :host_players, target: "status_#{user.id}",
+                                                          partial: "/games/status",
+                                                          locals: { game: game, user: user })
     end
 end

@@ -2,6 +2,16 @@
 
 module ClassicGame
   class NpcMovementProcessor
+    # Direction words for the default depart and arrive lines. Compass points
+    # read as themselves ("heads east", "arrives from the east").
+    DEPART_WORDS = { "in" => "inside", "out" => "outside" }.freeze
+    ARRIVE_WORDS = {
+      "up" => "from above",
+      "down" => "from below",
+      "in" => "from inside",
+      "out" => "from outside"
+    }.freeze
+
     class << self
       def process(game:, user_id:)
         game.increment_turn_count
@@ -77,7 +87,7 @@ module ClassicGame
 
             if current_room && current_room != target_room
               move_entity(game, entity_id, entity_type, current_room, target_room)
-              messages = build_messages(entity_def, current_room, target_room, player_room)
+              messages = build_messages(game, entity_def, current_room, target_room, player_room)
             end
           end
 
@@ -102,7 +112,7 @@ module ClassicGame
           return [] unless current_room && current_room != destination
 
           move_entity(game, entity_id, entity_type, current_room, destination)
-          build_messages(entity_def, current_room, destination, player_room)
+          build_messages(game, entity_def, current_room, destination, player_room)
         end
 
         def move_entity(game, entity_id, entity_type, from_room, to_room)
@@ -124,15 +134,53 @@ module ClassicGame
           nil
         end
 
-        def build_messages(entity_def, from_room, to_room, player_room)
+        def build_messages(game, entity_def, from_room, to_room, player_room)
           messages = []
           movement = entity_def["movement"]
           name = entity_def["name"]
 
-          messages << (movement["depart_msg"] || "The #{name} leaves.") if from_room == player_room
-          messages << (movement["arrive_msg"] || "The #{name} arrives.") if to_room == player_room
+          if from_room == player_room
+            messages << (movement["depart_msg"] || default_depart(game, name, from_room, to_room))
+          end
+          if to_room == player_room
+            messages << (movement["arrive_msg"] || default_arrive(game, name, to_room, from_room))
+          end
 
           messages
+        end
+
+        # Without authored text, say what someone standing in the room would
+        # see: which way the entity went ("The Guard heads east.") or came in
+        # from ("The Guard arrives from the west."). When no visible exit
+        # connects the two rooms, fall back to the direction-free line.
+        def default_depart(game, name, room_id, destination)
+          direction = visible_exit_toward(game, room_id, destination)
+          return "The #{name} leaves." unless direction
+
+          "The #{name} heads #{DEPART_WORDS.fetch(direction, direction)}."
+        end
+
+        def default_arrive(game, name, room_id, origin)
+          direction = visible_exit_toward(game, room_id, origin)
+          return "The #{name} arrives." unless direction
+
+          "The #{name} arrives #{ARRIVE_WORDS.fetch(direction) { "from the #{direction}" }}."
+        end
+
+        # The direction of the first exit out of room_id that leads to
+        # target_room, skipping hidden exits the player has not found yet so
+        # the narration never gives one away.
+        def visible_exit_toward(game, room_id, target_room)
+          exits = game.world_snapshot.dig("rooms", room_id, "exits") || {}
+          exits.each do |direction, exit_data|
+            direction = direction.to_s
+            target = exit_data.is_a?(Hash) ? exit_data["to"] : exit_data
+            next unless target == target_room
+            next if exit_data.is_a?(Hash) && exit_data["hidden"] && !game.exit_revealed?(room_id, direction)
+
+            return direction
+          end
+          nil
         end
     end
   end

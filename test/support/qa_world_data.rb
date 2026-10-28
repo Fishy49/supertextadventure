@@ -292,9 +292,7 @@ module TestSupport
           "schedule" => [
             { "room" => "town_square", "duration" => 3 },
             { "room" => "tavern", "duration" => 3 }
-          ],
-          "depart_msg" => "The Town Guard heads toward the tavern.",
-          "arrive_msg" => "The Town Guard arrives from the tavern."
+          ]
         }
       }
     end

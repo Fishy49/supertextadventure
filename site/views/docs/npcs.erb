@@ -241,7 +241,7 @@
 <h2 id="movement" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">Movement</h2>
 
 <p class="text-xl pt-4 pb-3">
-  NPCs (and creatures) can move between rooms on their own. Movement ticks once per player action and fires <code>depart_msg</code> and <code>arrive_msg</code> when the entity enters or leaves the room the player is currently in.
+  NPCs (and creatures) can move between rooms on their own. Movement ticks once per player action and fires <code>depart_msg</code> and <code>arrive_msg</code> when the entity enters or leaves the room the player is currently in. Both are optional: without them the engine names the exit the entity used, as in <em>"The Town Guard heads east."</em> and <em>"The Town Guard arrives from the west."</em> Remember that a patrol walks its route in both directions, so authored text should not name a destination unless the route only ever leaves one way.
 </p>
 
 <p class="text-xl pb-3">
@@ -289,12 +289,12 @@
     <tr>
       <td><code>depart_msg</code></td>
       <td>string</td>
-      <td>Message shown when the entity leaves the player's current room. Defaults to <em>"The [name] leaves."</em></td>
+      <td>Message shown when the entity leaves the player's current room. Defaults to <em>"The [name] heads [direction]."</em> using the exit it took, or <em>"The [name] leaves."</em> when no visible exit connects the rooms.</td>
     </tr>
     <tr>
       <td><code>arrive_msg</code></td>
       <td>string</td>
-      <td>Message shown when the entity arrives in the player's current room. Defaults to <em>"The [name] arrives."</em></td>
+      <td>Message shown when the entity arrives in the player's current room. Defaults to <em>"The [name] arrives from the [direction]."</em> using the exit it came through (<em>"from above"</em> and <em>"from below"</em> for up and down), or <em>"The [name] arrives."</em> when no visible exit connects the rooms.</td>
     </tr>
   </tbody>
 </table>

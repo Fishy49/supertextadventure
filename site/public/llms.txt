@@ -733,7 +733,7 @@ Players give items with: `give iron_ore to blacksmith`
 
 ### Movement
 
-NPCs (and creatures) can move between rooms on their own. Movement ticks once per player action and fires `depart_msg` and `arrive_msg` when the entity enters or leaves the room the player is currently in.
+NPCs (and creatures) can move between rooms on their own. Movement ticks once per player action and fires `depart_msg` and `arrive_msg` when the entity enters or leaves the room the player is currently in. Both are optional: without them the engine names the exit the entity used, as in *"The Town Guard heads east."* and *"The Town Guard arrives from the west."* Remember that a patrol walks its route in both directions, so authored text should not name a destination unless the route only ever leaves one way.
 
 There are two movement types: `patrol` for cyclic routes and `triggered` for one-shot moves tied to a game flag. The schema applies equally to entries in both `npcs` and `creatures`.
 
@@ -759,8 +759,8 @@ Patrol movement cycles an entity through a list of rooms, each with a duration (
 |---|---|---|
 | `type` | string | Must be `"patrol"`. |
 | `schedule` | array | Ordered list of schedule steps. Each step has a `room` and `duration`. The entity cycles through them in order, looping back to the first once the last is complete. |
-| `depart_msg` | string | Message shown when the entity leaves the player's current room. Defaults to *"The [name] leaves."* |
-| `arrive_msg` | string | Message shown when the entity arrives in the player's current room. Defaults to *"The [name] arrives."* |
+| `depart_msg` | string | Message shown when the entity leaves the player's current room. Defaults to *"The [name] heads [direction]."* using the exit it took, or *"The [name] leaves."* when no visible exit connects the rooms. |
+| `arrive_msg` | string | Message shown when the entity arrives in the player's current room. Defaults to *"The [name] arrives from the [direction]."* using the exit it came through (*"from above"* and *"from below"* for up and down), or *"The [name] arrives."* when no visible exit connects the rooms. |
 
 #### Schedule Step Fields
 

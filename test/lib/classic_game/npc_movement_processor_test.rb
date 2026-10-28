@@ -312,7 +312,7 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
     assert_empty messages
   end
 
-  test "default departure message used when custom messages not provided" do
+  test "default departure message names the exit the entity took" do
     world = build_world(
       starting_room: "room_a",
       rooms: {
@@ -338,7 +338,64 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
     messages = []
     3.times { messages = ClassicGame::NpcMovementProcessor.process(game: game, user_id: USER_ID) }
 
-    assert_includes messages, "The Guard leaves."
+    assert_includes messages, "The Guard heads east."
+  end
+
+  test "default arrival message names the exit the entity came through" do
+    game = build_game(world_data: two_room_patrol_world, player_id: USER_ID,
+                      player_state: player_state_in("room_b"))
+
+    messages = []
+    3.times { messages = ClassicGame::NpcMovementProcessor.process(game: game, user_id: USER_ID) }
+
+    assert_equal ["The Guard arrives from the west."], messages
+  end
+
+  test "default messages read vertical exits as up, above and below" do
+    world = two_room_patrol_world(exits_a: { "up" => "room_b" }, exits_b: { "down" => "room_a" })
+
+    game = build_game(world_data: world, player_id: USER_ID, player_state: player_state_in("room_a"))
+    messages = []
+    3.times { messages = ClassicGame::NpcMovementProcessor.process(game: game, user_id: USER_ID) }
+    assert_equal ["The Guard heads up."], messages
+
+    game = build_game(world_data: world, player_id: USER_ID, player_state: player_state_in("room_b"))
+    3.times { messages = ClassicGame::NpcMovementProcessor.process(game: game, user_id: USER_ID) }
+    assert_equal ["The Guard arrives from below."], messages
+  end
+
+  test "default messages resolve exits written as objects" do
+    world = two_room_patrol_world(exits_a: { "north" => { "to" => "room_b", "locked_msg" => "Locked." } })
+    game = build_game(world_data: world, player_id: USER_ID, player_state: player_state_in("room_a"))
+
+    messages = []
+    3.times { messages = ClassicGame::NpcMovementProcessor.process(game: game, user_id: USER_ID) }
+
+    assert_equal ["The Guard heads north."], messages
+  end
+
+  test "default departure does not give away a hidden exit" do
+    world = two_room_patrol_world(exits_a: { "east" => { "to" => "room_b", "hidden" => true } })
+    game = build_game(world_data: world, player_id: USER_ID, player_state: player_state_in("room_a"))
+
+    messages = []
+    3.times { messages = ClassicGame::NpcMovementProcessor.process(game: game, user_id: USER_ID) }
+    assert_equal ["The Guard leaves."], messages
+
+    game = build_game(world_data: world, player_id: USER_ID, player_state: player_state_in("room_a"))
+    game.reveal_exit("room_a", "east")
+    3.times { messages = ClassicGame::NpcMovementProcessor.process(game: game, user_id: USER_ID) }
+    assert_equal ["The Guard heads east."], messages
+  end
+
+  test "default arrival falls back when no exit leads back to where the entity came from" do
+    world = two_room_patrol_world(exits_b: {})
+    game = build_game(world_data: world, player_id: USER_ID, player_state: player_state_in("room_b"))
+
+    messages = []
+    3.times { messages = ClassicGame::NpcMovementProcessor.process(game: game, user_id: USER_ID) }
+
+    assert_equal ["The Guard arrives."], messages
   end
 
   # ─── Combat exclusion test ───────────────────────────────────────────────────
@@ -416,4 +473,30 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
     assert_not_includes game.room_state("cave")["creatures"], "bat"
     assert_includes game.room_state("hall")["creatures"], "bat"
   end
+
+  private
+
+    # A guard patrolling room_a -> room_b with no authored movement text, so
+    # the processor's default lines are what the player sees.
+    def two_room_patrol_world(exits_a: { "east" => "room_b" }, exits_b: { "west" => "room_a" })
+      build_world(
+        starting_room: "room_a",
+        rooms: {
+          "room_a" => { "name" => "Room A", "description" => "A.", "npcs" => ["guard"], "exits" => exits_a },
+          "room_b" => { "name" => "Room B", "description" => "B.", "exits" => exits_b }
+        },
+        npcs: {
+          "guard" => {
+            "name" => "Guard",
+            "movement" => {
+              "type" => "patrol",
+              "schedule" => [
+                { "room" => "room_a", "duration" => 2 },
+                { "room" => "room_b", "duration" => 2 }
+              ]
+            }
+          }
+        }
+      )
+    end
 end

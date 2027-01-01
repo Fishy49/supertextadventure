@@ -28,10 +28,10 @@ module ClassicGame
 
           return failure("Talk to whom?") if npc_name.blank?
 
-          npc_id, npc_def = find_npc(npc_name)
+          _npc_id, npc_def = find_npc(npc_name)
 
           # If no NPC found or not in room, try creature
-          return handle_talk_to_creature(npc_name) unless npc_def && npc_in_room?(npc_id)
+          return handle_talk_to_creature(npc_name) unless npc_def
 
           dialogue = npc_def["dialogue"]
           return failure("#{npc_def['name']} doesn't seem interested in talking.") unless dialogue
@@ -144,14 +144,12 @@ module ClassicGame
           return failure("Give what to whom?") unless item_target && npc_target
 
           # Find the item
-          item_id, item_def = find_item(item_target)
+          item_id, item_def = find_carried_item(item_target)
           return failure("You don't have that item.") unless item_def
-          return failure("You don't have that item.") unless item?(item_id)
 
           # Find the NPC
-          npc_id, npc_def = find_npc(npc_target)
+          _npc_id, npc_def = find_npc(npc_target)
           return failure("You don't see anyone like that here.") unless npc_def
-          return failure("You don't see anyone like that here.") unless npc_in_room?(npc_id)
 
           # Check if NPC accepts this item
           accepts_item = npc_def["accepts_item"]
@@ -187,9 +185,8 @@ module ClassicGame
         end
 
         def handle_talk_to_creature(name)
-          creature_id, creature_def = find_creature(name)
+          _creature_id, creature_def = find_creature(name)
           return failure("You don't see anyone like that here.") unless creature_def
-          return failure("You don't see anyone like that here.") unless creature_in_room?(creature_id)
 
           talk_text = creature_def["talk_text"] || "It has no clue what you're saying."
           success(talk_text)
@@ -201,7 +198,6 @@ module ClassicGame
           # Find creature
           creature_id, creature_def = find_creature(target)
           return failure("You don't see that creature here.") unless creature_def
-          return failure("You don't see that creature here.") unless creature_in_room?(creature_id)
           return failure("You're already fighting!") if in_combat?
 
           # Initialize player health if not set

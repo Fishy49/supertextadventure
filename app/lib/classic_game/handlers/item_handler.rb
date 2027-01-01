@@ -22,11 +22,8 @@ module ClassicGame
           return failure("Take what?") unless target
 
           # Find the item
-          item_id, item_def = find_item(target)
+          item_id, item_def = find_item(target, among: items_in_room)
           return failure("You don't see that here.") unless item_def
-
-          # Check if it's in the room (including containers)
-          return failure("You don't see that here.") unless item_in_room?(item_id)
 
           # Check if it's takeable
           return failure(item_def["cant_take_msg"] || "You can't take that.") unless item_def.fetch("takeable", true)
@@ -57,11 +54,8 @@ module ClassicGame
           return failure("Drop what?") unless target
 
           # Find the item
-          item_id, item_def = find_item(target)
+          item_id, item_def = find_carried_item(target)
           return failure("You don't have that.") unless item_def
-
-          # Check if player has it
-          return failure("You don't have that.") unless item?(item_id)
 
           # Remove from inventory
           new_player_state = player_state.dup
@@ -82,9 +76,8 @@ module ClassicGame
           return failure("Use what?") unless item_target
 
           # Find the item
-          item_id, item_def = find_item(item_target)
+          item_id, item_def = find_carried_item(item_target)
           return failure("You don't have that item.") unless item_def
-          return failure("You don't have that item.") unless item?(item_id)
 
           # First check if using item on an exit (by direction or keyword)
           if modifier

@@ -44,45 +44,47 @@ module ClassicGame
         @current_room_state = new_state if room_id == player_state["current_room"]
       end
 
-      # Get item definition by ID or fuzzy match
-      # Only returns items that are accessible (in room, inventory, or open containers)
-      def find_item(name_or_id)
+      # Find an item in reach by ID or name, or only among the given item IDs
+      def find_item(name_or_id, among: reachable_items)
+        find_thing(name_or_id, among, world_snapshot["items"])
+      end
+
+      def find_carried_item(name_or_id)
+        find_item(name_or_id, among: player_state["inventory"])
+      end
+
+      # NPCs and creatures are only ever looked for in the current room
+      def find_npc(name_or_id)
+        find_thing(name_or_id, current_room_state["npcs"], world_snapshot["npcs"])
+      end
+
+      def find_creature(name_or_id)
+        find_thing(name_or_id, current_room_state["creatures"], world_snapshot["creatures"])
+      end
+
+      def find_thing(name_or_id, ids, definitions)
         return [nil, nil] if name_or_id.blank?
 
-        items = world_snapshot["items"] || {}
+        present = Array(ids).filter_map { |id| [id, definitions[id]] if definitions&.dig(id) }
+        present.assoc(name_or_id) || present.find { |_, thing| called?(thing, name_or_id) } || [nil, nil]
+      end
 
-        # Build list of accessible item IDs
-        accessible_item_ids = []
+      def called?(thing, name)
+        name = name.downcase
+        keywords = Array(thing["keywords"]).map(&:downcase)
+        keywords.any? { |kw| kw.include?(name) || name.include?(kw) } || thing["name"].to_s.downcase.include?(name)
+      end
 
-        # Items in room
-        accessible_item_ids += current_room_state["items"] || []
+      def reachable_items
+        with_open_contents((current_room_state["items"] || []) + (player_state["inventory"] || []))
+      end
 
-        # Items in inventory
-        accessible_item_ids += player_state["inventory"] || []
+      def items_in_room
+        with_open_contents(current_room_state["items"] || [])
+      end
 
-        # Items in open containers (in room or inventory)
-        accessible_item_ids.dup.each do |potential_container_id|
-          accessible_item_ids += get_all_items_in_container(potential_container_id)
-        end
-
-        # Try exact match first among accessible items
-        return [name_or_id, items[name_or_id]] if accessible_item_ids.include?(name_or_id) && items[name_or_id]
-
-        # Try fuzzy match by keywords among accessible items
-        accessible_item_ids.each do |item_id|
-          item_def = items[item_id]
-          next unless item_def
-
-          keywords = item_def["keywords"] || []
-          if keywords.any? do |kw|
-            kw.downcase.include?(name_or_id.downcase) || name_or_id.downcase.include?(kw.downcase)
-          end
-            return [item_id, item_def]
-          end
-          return [item_id, item_def] if item_def["name"]&.downcase&.include?(name_or_id.downcase)
-        end
-
-        [nil, nil]
+      def with_open_contents(item_ids)
+        item_ids + item_ids.flat_map { |id| get_all_items_in_container(id) }
       end
 
       # Get all items inside a container recursively
@@ -103,85 +105,9 @@ module ClassicGame
         result
       end
 
-      # Get NPC definition by ID or fuzzy match
-      def find_npc(name_or_id)
-        return [nil, nil] if name_or_id.blank?
-
-        npcs = world_snapshot["npcs"] || {}
-
-        # Try exact match first
-        return [name_or_id, npcs[name_or_id]] if npcs[name_or_id]
-
-        # Try fuzzy match by keywords
-        npcs.each do |npc_id, npc_def|
-          keywords = npc_def["keywords"] || []
-          return [npc_id, npc_def] if keywords.any? { |kw| kw.include?(name_or_id) || name_or_id.include?(kw) }
-          return [npc_id, npc_def] if npc_def["name"]&.downcase&.include?(name_or_id)
-        end
-
-        [nil, nil]
-      end
-
       # Check if item is in player's inventory
       def item?(item_id)
         player_state["inventory"]&.include?(item_id)
-      end
-
-      # Check if item is in current room (including in open containers)
-      def item_in_room?(item_id)
-        # Direct check
-        return true if current_room_state["items"]&.include?(item_id)
-
-        # Check in open containers in the room
-        room_items = current_room_state["items"] || []
-        room_items.each do |room_item_id|
-          return true if item_in_container?(item_id, room_item_id)
-        end
-
-        false
-      end
-
-      # Check if item is in an open container (recursively)
-      def item_in_container?(item_id, container_id)
-        container_def = world_snapshot.dig("items", container_id)
-        return false unless container_def&.dig("is_container")
-        return false unless game.container_open?(container_id)
-
-        contents = game.container_contents(container_id)
-        return true if contents.include?(item_id)
-
-        # Recursively check nested containers
-        contents.each do |nested_item_id|
-          return true if item_in_container?(item_id, nested_item_id)
-        end
-
-        false
-      end
-
-      # Check if NPC is in current room
-      def npc_in_room?(npc_id)
-        current_room_state["npcs"]&.include?(npc_id)
-      end
-
-      # Get creature definition by ID or fuzzy match
-      def find_creature(name_or_id)
-        return [nil, nil] if name_or_id.blank?
-
-        creatures = world_snapshot["creatures"] || {}
-
-        # Try exact match first
-        return [name_or_id, creatures[name_or_id]] if creatures[name_or_id]
-
-        # Try fuzzy match by keywords
-        creatures.each do |creature_id, creature_def|
-          keywords = creature_def["keywords"] || []
-          return [creature_id, creature_def] if keywords.any? do |kw|
-            kw.downcase.include?(name_or_id.downcase) || name_or_id.downcase.include?(kw.downcase)
-          end
-          return [creature_id, creature_def] if creature_def["name"]&.downcase&.include?(name_or_id.downcase)
-        end
-
-        [nil, nil]
       end
 
       # Check if creature is in current room

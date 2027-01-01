@@ -33,7 +33,7 @@ module ClassicGame
 
           # Try to find in room items or open containers
           item_id, item_def = find_item(target)
-          if item_def && item_accessible?(item_id)
+          if item_def
             # Check if examining reveals an exit
             if item_def["on_examine"]&.dig("reveals_exit")
               description = item_def["description"] || "You see nothing special about the #{item_def['name']}."
@@ -49,12 +49,12 @@ module ClassicGame
           end
 
           # Try to find NPC
-          npc_id, npc_def = find_npc(target)
-          return success(npc_def["description"] || "You see #{npc_def['name']}.") if npc_def && npc_in_room?(npc_id)
+          _npc_id, npc_def = find_npc(target)
+          return success(npc_def["description"] || "You see #{npc_def['name']}.") if npc_def
 
           # Try to find creature
           creature_id, creature_def = find_creature(target)
-          if creature_def && creature_in_room?(creature_id)
+          if creature_def
             description = creature_def["description"] || "You see #{creature_def['name']}."
 
             # Show health if in combat with this creature
@@ -127,35 +127,6 @@ module ClassicGame
           end
 
           success(description)
-        end
-
-        def item_accessible?(item_id)
-          item_in_room?(item_id) || item?(item_id) || item_in_open_container?(item_id)
-        end
-
-        def item_in_open_container?(item_id)
-          # Check all items in room and inventory for containers
-          accessible_items = (current_room_state["items"] || []) + (player_state["inventory"] || [])
-
-          accessible_items.each do |potential_container_id|
-            container_def = world_snapshot.dig("items", potential_container_id)
-            next unless container_def&.dig("is_container")
-            next unless game.container_open?(potential_container_id)
-
-            contents = game.container_contents(potential_container_id)
-            return true if contents.include?(item_id)
-
-            # Recursively check nested containers
-            contents.each do |nested_item_id|
-              nested_def = world_snapshot.dig("items", nested_item_id)
-              if nested_def&.dig("is_container") && game.container_open?(nested_item_id)
-                nested_contents = game.container_contents(nested_item_id)
-                return true if nested_contents.include?(item_id)
-              end
-            end
-          end
-
-          false
         end
 
         def handle_inventory

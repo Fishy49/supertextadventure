@@ -23,9 +23,6 @@ module ClassicGame
           container_id, container_def = find_item(target)
           return failure("You don't see that here.") unless container_def
 
-          # Check if it's accessible (in room or inventory)
-          return failure("You don't see that here.") unless item_accessible?(container_id)
-
           # Check if it's a container
           return failure("You can't open that.") unless container_def["is_container"]
 
@@ -79,9 +76,6 @@ module ClassicGame
           container_id, container_def = find_item(target)
           return failure("You don't see that here.") unless container_def
 
-          # Check if it's accessible (in room or inventory)
-          return failure("You don't see that here.") unless item_accessible?(container_id)
-
           # Check if it's a container
           return failure("You can't close that.") unless container_def["is_container"]
 
@@ -93,37 +87,6 @@ module ClassicGame
           message = container_def["on_close_message"] || "You close the #{container_def['name']}."
 
           success(message)
-        end
-
-        # Check if item is accessible (in room or inventory)
-        def item_accessible?(item_id)
-          item_in_room?(item_id) || item?(item_id) || item_in_open_container?(item_id)
-        end
-
-        # Check if item is in an open container that's accessible
-        def item_in_open_container?(item_id)
-          # Check all items in room and inventory for containers
-          accessible_items = (current_room_state["items"] || []) + (player_state["inventory"] || [])
-
-          accessible_items.each do |potential_container_id|
-            container_def = world_snapshot.dig("items", potential_container_id)
-            next unless container_def&.dig("is_container")
-            next unless game.container_open?(potential_container_id)
-
-            contents = game.container_contents(potential_container_id)
-            return true if contents.include?(item_id)
-
-            # Recursively check nested containers
-            contents.each do |nested_item_id|
-              nested_def = world_snapshot.dig("items", nested_item_id)
-              if nested_def&.dig("is_container") && game.container_open?(nested_item_id)
-                nested_contents = game.container_contents(nested_item_id)
-                return true if nested_contents.include?(item_id)
-              end
-            end
-          end
-
-          false
         end
     end
   end

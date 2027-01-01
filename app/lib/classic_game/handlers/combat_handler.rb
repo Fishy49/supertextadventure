@@ -171,9 +171,8 @@ module ClassicGame
           return failure("Use what?") unless item_target
 
           # Find the item in inventory
-          item_id, item_def = find_item(item_target)
+          item_id, item_def = find_carried_item(item_target)
           return failure("You don't have that item.") unless item_def
-          return failure("You don't have that item.") unless item?(item_id)
 
           # Check if item has combat effect
           combat_effect = item_def["combat_effect"]

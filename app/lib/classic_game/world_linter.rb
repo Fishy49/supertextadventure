@@ -123,12 +123,13 @@ module ClassicGame
         queue = [start]
         seen << start
         until queue.empty?
-          room = rooms[queue.shift]
+          rid = queue.shift
+          room = rooms[rid]
           next unless room.is_a?(Hash)
 
           exits = room["exits"].is_a?(Hash) ? room["exits"] : {}
-          exits.each_value do |ex|
-            next if without_key && ex.is_a?(Hash) && key_of(ex) == without_key
+          exits.each do |direction, ex|
+            next if without_key && ex.is_a?(Hash) && key_of(ex) == without_key && !opened_by_dice?(rid, direction)
 
             to = if ex.is_a?(String)
                    ex

@@ -212,16 +212,23 @@ export function lintWorld(world, contract) {
   const flagSet = f => !!(flags[f] && flags[f].set.length);
 
   const keyFieldOf = ex => (truthy(ex.use_item) ? "use_item" : "requires");
+  // A dice roll can open the exit as well. Without a room it opens one wherever it is rolled.
+  const diceExits = [];
+  for (const iid in items) {
+    const roll = isObj(items[iid]) && isObj(items[iid].dice_roll) ? items[iid].dice_roll : {};
+    for (const o of [roll.on_success, roll.on_failure]) if (isObj(o) && isObj(o.unlocks_exit)) diceExits.push(o.unlocks_exit);
+  }
+  const openedByDice = (rid, d) => diceExits.some(x => x.direction === d && (x.room == null || x.room === rid));
   // Every room a player can walk to, or can walk to without a given key.
   const roomsFrom = (from, withoutKey) => {
     const seen = new Set();
     if (!truthy(rooms[from])) return seen;
     const queue = [from]; seen.add(from);
     while (queue.length) {
-      const r = rooms[queue.shift()]; if (!isObj(r)) continue;
+      const rid = queue.shift(); const r = rooms[rid]; if (!isObj(r)) continue;
       const exits = isObj(r.exits) ? r.exits : {};
       for (const d in exits) {
-        const ex = exits[d]; if (withoutKey && isObj(ex) && ex[keyFieldOf(ex)] === withoutKey) continue;
+        const ex = exits[d]; if (withoutKey && isObj(ex) && ex[keyFieldOf(ex)] === withoutKey && !openedByDice(rid, d)) continue;
         const to = typeof ex === "string" ? ex : (isObj(ex) ? ex.to : null);
         if (truthy(to) && truthy(rooms[to]) && !seen.has(to)) { seen.add(to); queue.push(to); }
       }
@@ -261,7 +268,7 @@ export function lintWorld(world, contract) {
       if (truthy(ex.hidden)) hiddenDirs.add(d);
       const keyField = keyFieldOf(ex); const key = ex[keyField];
       if (truthy(key) && isObj(items[key]) && !placed.item.has(key)) report("warn", "exit.key_unplaced", base + "." + keyField, "Exit " + d + ' is locked and its key "' + itemName(key) + '" is never placed anywhere.');
-      if (truthy(key)) {
+      if (truthy(key) && !openedByDice(rid, d)) {
         const homes = [...roomsHolding("item", key)]; const walk = roomsFrom(rid, key);
         if (homes.length && !homes.some(h => walk.has(h)) && roomsFrom(start, key).has(rid)) report("warn", "exit.key_left_behind", base + "." + keyField, "A player can reach exit " + d + ' without "' + itemName(key) + '" and then has no way to go and get it.');
       }

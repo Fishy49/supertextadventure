@@ -8,6 +8,8 @@ module ClassicGame
 
         # A player at the exit without its key must be able to go and get it.
         def lint_key_left_behind(rid, direction, key, path)
+          return if opened_by_dice?(rid, direction)
+
           homes = rooms_holding("item", key)
           return if homes.empty? || homes.intersect?(rooms_from(rid, without_key: key))
           return unless rooms_from(section("meta")["starting_room"], without_key: key).include?(rid)
@@ -28,6 +30,14 @@ module ClassicGame
           report("warn", "exit.uses_up_needed_item", "#{base}.consume_item",
                  "Exit #{direction} uses up \"#{entity_name('item', key)}\", " \
                  "which is also needed at #{needed.map(&:path).min}.")
+        end
+
+        # A dice roll can open the exit as well. Without a room it opens one wherever it is rolled.
+        def opened_by_dice?(rid, direction)
+          @dice_exits ||= section("items").values.product(%w[on_success on_failure]).map do |item, outcome|
+            WorldPaths.dig(item, "dice_roll.#{outcome}.unlocks_exit")
+          end
+          @dice_exits.any? { |ex| ex.is_a?(Hash) && ex["direction"] == direction && [nil, rid].include?(ex["room"]) }
         end
 
         def key_field_of(exit_def)

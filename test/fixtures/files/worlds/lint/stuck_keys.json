@@ -30,7 +30,8 @@
           "use_item": "spare",
           "consume_item": true
         },
-        "in": "well"
+        "in": "well",
+        "out": "gulch"
       },
       "items": [
         "bronze_key",
@@ -38,7 +39,9 @@
         "two_way_key",
         "spare",
         "spare",
-        "chest"
+        "chest",
+        "gold_key",
+        "pick"
       ],
       "npcs": [
         "hag"
@@ -111,6 +114,16 @@
           "use_item": "silver_key"
         }
       }
+    },
+    "gulch": {
+      "name": "Room",
+      "description": "The key stays behind, but the pick opens this one.",
+      "exits": {
+        "north": {
+          "to": "cellar",
+          "requires": "gold_key"
+        }
+      }
     }
   },
   "items": {
@@ -161,6 +174,27 @@
     "crown": {
       "name": "Crown",
       "description": "A thing."
+    },
+    "gold_key": {
+      "name": "Gold Key",
+      "description": "A thing."
+    },
+    "pick": {
+      "name": "Pick",
+      "description": "A thing.",
+      "dice_roll": {
+        "dc": 10,
+        "on_success": {
+          "message": "Click.",
+          "unlocks_exit": {
+            "direction": "north",
+            "room": "gulch"
+          }
+        },
+        "on_failure": {
+          "message": "No."
+        }
+      }
     }
   },
   "npcs": {

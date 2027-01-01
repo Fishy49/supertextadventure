@@ -13,8 +13,6 @@ Rails.application.routes.draw do
 
   resources :sessions, only: %i[new create destroy]
 
-  get "games/list", to: "games#list", as: :games_list
-
   resources :games do
     patch "current-context", to: "games/current_context#update", as: :update_context
     get "current-context/edit", to: "games/current_context#edit", as: :edit_context

@@ -6,19 +6,14 @@ class GamesController < ApplicationController
   load_resource find_by: :uuid
   authorize_resource
 
-  before_action :set_turbo_frame_id
-  before_action :set_game, except: %i[index list new create]
-  before_action :load_games, only: %i[index list]
+  before_action :set_game, except: %i[index new create]
 
   rescue_from CanCan::AccessDenied, with: :handle_access_denied
 
-  def index; end
-
-  def list
-    respond_to do |format|
-      format.turbo_stream { render turbo_stream: turbo_stream.update(@turbo_frame_id, partial: "list") }
-      format.html
-    end
+  def index
+    @hosted_games = current_user.hosted_games.load_async
+    @joined_games = current_user.joined_games.where.not(created_by: current_user.id).load_async
+    @joinable_games = Game.joinable_by_user(current_user).where.not(id: @joined_games.ids).load_async
   end
 
   def join
@@ -50,12 +45,6 @@ class GamesController < ApplicationController
 
   def lobby
     authorize! :lobby, @game
-    respond_to do |format|
-      format.turbo_stream do
-        render turbo_stream: turbo_stream.update(@turbo_frame_id, partial: "lobby")
-      end
-      format.html
-    end
   end
 
   def show
@@ -70,22 +59,9 @@ class GamesController < ApplicationController
 
   def new
     @game = Game.new
-    respond_to do |format|
-      format.html
-      format.turbo_stream do
-        render turbo_stream: turbo_stream.update(@turbo_frame_id, partial: "games/form", locals: { game: @game })
-      end
-    end
   end
 
-  def edit
-    respond_to do |format|
-      format.turbo_stream do
-        render turbo_stream: turbo_stream.update(@turbo_frame_id, partial: "games/form", locals: { game: @game })
-      end
-      format.html
-    end
-  end
+  def edit; end
 
   def create
     @game = Game.new(game_params.merge(host: current_user))
@@ -100,13 +76,10 @@ class GamesController < ApplicationController
   end
 
   def update
-    respond_to do |format|
-      if @game.update(game_params)
-        format.turbo_stream { render turbo_stream: turbo_stream.update(@turbo_frame_id, template: "games/show") }
-      else
-        format.html { render :edit, status: :unprocessable_content }
-        format.json { render json: @game.errors, status: :unprocessable_content }
-      end
+    if @game.update(game_params)
+      redirect_to game_url(id: @game.uuid)
+    else
+      render :edit, status: :unprocessable_content
     end
   end
 
@@ -117,13 +90,7 @@ class GamesController < ApplicationController
     respond_to do |format|
       format.html { redirect_to games_url, notice: t(:game_destroyed) }
       format.json { head :no_content }
-      format.turbo_stream do
-        load_games
-        render turbo_stream: [
-          turbo_stream.update(@turbo_frame_id, partial: "list"),
-          turbo_stream.remove(game_dom_id)
-        ]
-      end
+      format.turbo_stream { render turbo_stream: turbo_stream.remove(game_dom_id) }
     end
   end
 
@@ -142,12 +109,6 @@ class GamesController < ApplicationController
 
   private
 
-    def load_games
-      @hosted_games = current_user.hosted_games.load_async
-      @joined_games = current_user.joined_games.where.not(created_by: current_user.id).load_async
-      @joinable_games = Game.joinable_by_user(current_user).where.not(id: @joined_games.ids).load_async
-    end
-
     def set_game
       @game = Game.where(id: params[:id]).or(Game.where(uuid: params[:id])).first!
     end
@@ -156,10 +117,6 @@ class GamesController < ApplicationController
       params.expect(game: %i[uuid name game_type status opened_at closed_at
                              is_friends_only max_players description host_display_name
                              current_context is_current_context_ascii enable_hp starting_hp world_id])
-    end
-
-    def set_turbo_frame_id
-      @turbo_frame_id = params[:turbo_frame_id].presence&.to_sym || :sidebar
     end
 
     def handle_access_denied(exception)

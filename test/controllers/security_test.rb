@@ -16,11 +16,6 @@ class SecurityTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
   end
 
-  test "unauthenticated GET /games/list redirects to login" do
-    get games_list_url
-    assert_redirected_to root_path
-  end
-
   test "unauthenticated GET /users redirects to login" do
     get users_url
     assert_redirected_to root_path

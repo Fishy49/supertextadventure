@@ -32,10 +32,4 @@ classic_open:
   is_friends_only: false
   max_players: 4
   world: qa_test_world
-  game_state: <%= {
-    "world_snapshot" => TestSupport::QaWorldData.data,
-    "player_states" => {},
-    "room_states" => {},
-    "global_flags" => {},
-    "container_states" => {}
-  }.to_json %>
+  game_state: <%= ClassicGame::State.start(TestSupport::QaWorldData.data, seed: 1).data.to_json %>

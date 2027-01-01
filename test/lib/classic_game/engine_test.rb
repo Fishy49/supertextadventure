@@ -86,5 +86,40 @@ module ClassicGame
       assert_includes execute_engine(game, asker, "yes")[:response], "GAME RESTARTED"
       assert_empty game.player_state(2)["inventory"]
     end
+
+    test "two players cannot both kill the same creature" do
+      game = two_players_fighting_a_rat
+
+      assert_includes execute_engine(game, FakeUser.new(1), "attack")[:response], "drops: Coin"
+      assert_includes execute_engine(game, FakeUser.new(2), "attack")[:response], "The Rat is gone. The fight is over."
+
+      assert_equal ["coin"], game.room_state("cellar")["items"]
+      assert_includes execute_engine(game, FakeUser.new(2), "look")[:response], "Cellar"
+    end
+
+    test "a patrolling creature stays while anyone is fighting it" do
+      game = two_players_fighting_a_rat
+      game.update_player_state(1, player_state_in("cellar"))
+
+      3.times { execute_engine(game, FakeUser.new(1), "look") }
+
+      assert_includes game.room_state("cellar")["creatures"], "rat"
+    end
+
+    private
+
+      def two_players_fighting_a_rat
+        patrol = { "type" => "patrol", "schedule" => [{ "room" => "cellar", "duration" => 1 }, { "room" => "attic", "duration" => 9 }] }
+        world = build_world(
+          rooms: { "cellar" => { "name" => "Cellar", "description" => "Damp.", "exits" => {}, "creatures" => ["rat"] },
+                   "attic" => { "name" => "Attic", "description" => "Dry.", "exits" => {} } },
+          items: { "coin" => { "name" => "Coin" } },
+          creatures: { "rat" => { "name" => "Rat", "health" => 1, "attack" => 1, "loot" => ["coin"], "movement" => patrol } }
+        )
+        fight = { "active" => true, "creature_id" => "rat", "creature_health" => 1, "round_number" => 1 }
+        game = build_game(world_data: world)
+        [1, 2].each { |id| game.update_player_state(id, player_state_in("cellar", combat: fight.dup)) }
+        game
+      end
   end
 end

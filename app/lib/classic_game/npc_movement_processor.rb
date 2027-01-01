@@ -8,14 +8,14 @@ module ClassicGame
 
         player_state = game.player_state(user_id)
         player_room = player_state["current_room"]
-        combat_creature_id = player_state.dig("combat", "creature_id")
+        fighting = game.game_state["player_states"].each_value.filter_map { |ps| ps.dig("combat", "creature_id") }
 
         world = game.world_snapshot
         messages = []
 
         collect_movable_entities(world).each do |entity|
           entity_id, entity_def, = entity
-          next if entity_id == combat_creature_id
+          next if fighting.include?(entity_id)
 
           movement = entity_def["movement"]
           entity_messages = case movement["type"]

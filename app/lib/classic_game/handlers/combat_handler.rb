@@ -6,6 +6,7 @@ module ClassicGame
       def handle(command)
         # Verify player is actually in combat
         return failure("You're not in combat!") unless in_combat?
+        return end_fight_without_creature unless creature_in_room?(player_state.dig("combat", "creature_id"))
 
         case command[:verb]
         when :attack
@@ -26,12 +27,17 @@ module ClassicGame
 
       private
 
+        # Another player can kill the creature first
+        def end_fight_without_creature
+          name = world_snapshot.dig("creatures", player_state.dig("combat", "creature_id"), "name") || "creature"
+          update_player_state(player_state.merge("combat" => nil))
+          success("The #{name} is gone. The fight is over.")
+        end
+
         def handle_attack_in_combat
           combat = player_state["combat"]
           creature_id = combat["creature_id"]
           creature_def = world_snapshot.dig("creatures", creature_id)
-
-          return failure("The creature has vanished!") unless creature_def
 
           # Calculate player damage
           player_damage = calculate_player_damage(creature_def)
@@ -79,8 +85,6 @@ module ClassicGame
           creature_id = combat["creature_id"]
           creature_def = world_snapshot.dig("creatures", creature_id)
 
-          return failure("The creature has vanished!") unless creature_def
-
           # Set defending flag
           combat["defending"] = true
 
@@ -120,8 +124,6 @@ module ClassicGame
           combat = player_state["combat"]
           creature_id = combat["creature_id"]
           creature_def = world_snapshot.dig("creatures", creature_id)
-
-          return failure("The creature has vanished!") unless creature_def
 
           # 50% chance to flee
           if rand(1..100) > 50
@@ -180,8 +182,6 @@ module ClassicGame
           combat = player_state["combat"]
           creature_id = combat["creature_id"]
           creature_def = world_snapshot.dig("creatures", creature_id)
-
-          return failure("The creature has vanished!") unless creature_def
 
           lines = []
 

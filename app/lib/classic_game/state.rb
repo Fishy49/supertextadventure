@@ -21,7 +21,7 @@ module ClassicGame
 
     # Play never changes the world, so a copy shares it
     def copy
-      State.new(data.except("world_snapshot").deep_dup.merge("world_snapshot" => world))
+      self.class.new(data.except("world_snapshot").deep_dup.merge("world_snapshot" => world))
     end
 
     # Everyone starts again, in the world as it is now. The dice roll on.

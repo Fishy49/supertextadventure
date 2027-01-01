@@ -61,6 +61,17 @@ module ClassicGame
       }.compact
     end
 
+    # What may be typed now: each verb, with the ids of what it can be about
+    def actions
+      case state.status(player_id)
+      when "confirming" then alone("yes", "no")
+      when "dead" then alone("restart")
+      when "rolling" then alone("roll")
+      when "fighting" then alone("attack", "defend", "flee", "look", "inventory").merge(fight_actions.compact_blank)
+      else alone("look", "inventory", "restart").merge(free_actions.compact_blank)
+      end
+    end
+
     private
 
       def fighting
@@ -70,17 +81,6 @@ module ClassicGame
 
       def carried(id)
         View.item(state, id).merge("description" => world.dig("items", id, "description")).compact
-      end
-
-      # What may be typed now: each verb, with the ids of what it can be about
-      def actions
-        case state.status(player_id)
-        when "confirming" then alone("yes", "no")
-        when "dead" then alone("restart")
-        when "rolling" then alone("roll")
-        when "fighting" then alone("attack", "defend", "flee", "look", "inventory").merge(fight_actions.compact_blank)
-        else alone("look", "inventory", "restart").merge(free_actions.compact_blank)
-        end
       end
 
       def alone(*verbs)

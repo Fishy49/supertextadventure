@@ -6,7 +6,7 @@ module ClassicGame
   # command always give the same result. Saving it is up to the caller.
   class State
     PARTS = %w[player_states room_states global_flags container_states
-               unlocked_exits revealed_exits npc_movement].freeze
+               unlocked_exits revealed_exits npc_movement creature_health].freeze
 
     attr_reader :data
 
@@ -58,8 +58,35 @@ module ClassicGame
       }
     end
 
-    def update_player_state(player_id, new_state)
-      data["player_states"][player_id.to_s] = new_state
+    def dead?(player_id)
+      player_state(player_id)["health"].zero?
+    end
+
+    # Gives how much it helped
+    def heal(player_id, amount)
+      player = player_state(player_id)
+      before = player["health"]
+      player["health"] = [before + amount, player["max_health"]].min
+      player["health"] - before
+    end
+
+    # Gives the health that is left
+    def hurt(player_id, amount)
+      player = player_state(player_id)
+      player["health"] = [player["health"] - amount, 0].max
+    end
+
+    # One creature has one health, whoever fights it
+    def creature_health(creature_id)
+      data["creature_health"][creature_id] ||= world.dig("creatures", creature_id, "health")
+    end
+
+    def wound(creature_id, amount)
+      data["creature_health"][creature_id] = [creature_health(creature_id) - amount, 0].max
+    end
+
+    def fought?(creature_id)
+      data["player_states"].each_value.any? { |player| player["fighting"] == creature_id }
     end
 
     def room_state(room_id)
@@ -68,10 +95,6 @@ module ClassicGame
         "npcs" => NpcMovementProcessor.starting_in(world, room_id, "npcs"),
         "creatures" => NpcMovementProcessor.starting_in(world, room_id, "creatures")
       }
-    end
-
-    def update_room_state(room_id, new_state)
-      data["room_states"][room_id.to_s] = new_state
     end
 
     def get_flag(flag_name)

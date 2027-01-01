@@ -17,9 +17,9 @@ module ClassicGame
       # The ogre either strikes first and kills outright, or the player gets
       # the first swing and dies on the retaliation. Either way: dead.
       first = execute_engine(game, user, "look")
-      first = execute_engine(game, user, "attack") unless game.player_state(1)["pending_restart"]
+      first = execute_engine(game, user, "attack") unless game.dead?(1)
       assert_includes first[:response], "GAME OVER"
-      assert game.player_state(1)["pending_restart"]
+      assert game.dead?(1)
 
       second = execute_engine(game, user, "look")
       assert_equal "You are dead. Type RESTART to try again.", second[:response]
@@ -32,7 +32,7 @@ module ClassicGame
         items: { "gem" => { "name" => "Gem" },
                  "potion" => { "name" => "Potion", "on_use" => { "type" => "heal", "amount" => 10 } } }
       )
-      dead = player_state_in("den", inventory: ["potion"], health: 0).merge("pending_restart" => true)
+      dead = player_state_in("den", inventory: ["potion"], health: 0)
       game = build_game(world_data: world, player_state: dead)
       user = FakeUser.new(1)
 
@@ -54,13 +54,12 @@ module ClassicGame
         creatures: { "ogre" => { "name" => "Ogre", "health" => 50, "attack" => 1, "hostile" => true } }
       )
       user = FakeUser.new(1)
-      fight = { "active" => true, "creature_id" => "ogre", "creature_health" => 50, "round_number" => 1 }
-      game = build_game(world_data: world, player_state: player_state_in("lair", health: 1000, combat: fight))
+      game = build_game(world_data: world, player_state: player_state_in("lair", health: 1000, fighting: "ogre"))
 
       fled = nil
       fled = execute_engine(game, user, "flee")[:response] until fled&.include?("You flee from combat!")
       assert_not_includes fled, "attacks you"
-      assert_nil game.player_state(1)["combat"]
+      assert_nil game.player_state(1)["fighting"]
 
       assert_includes execute_engine(game, user, "north")[:response], "Field"
     end
@@ -101,7 +100,7 @@ module ClassicGame
       assert_equal 1, game.turn_count
 
       assert_match(/Cook leaves/, play(game, "look"))
-      assert game.player_state(1)["combat"]
+      assert game.player_state(1)["fighting"]
     end
 
     test "two players cannot both kill the same creature" do
@@ -112,6 +111,38 @@ module ClassicGame
 
       assert_equal ["coin"], game.room_state("cellar")["items"]
       assert_includes execute_engine(game, FakeUser.new(2), "look")[:response], "Cellar"
+    end
+
+    test "players who fight the same creature wear down the same health" do
+      game = two_players_fighting_a_rat(health: 40)
+
+      2.times { [1, 2].each { |id| execute_engine(game, FakeUser.new(id), "attack") } }
+
+      assert_operator game.creature_health("rat"), :<=, 40 - (4 * 3)
+      assert_match(/at #{(game.creature_health('rat') / 0.4).round}% health/,
+                   execute_engine(game, FakeUser.new(2), "examine rat")[:response])
+    end
+
+    test "a wounded creature stays wounded when the player flees and comes back" do
+      game = two_players_fighting_a_rat(health: 40)
+      game.player_state(1)["health"] = 100
+
+      play(game, "attack")
+      wounded = game.creature_health("rat")
+      play(game, "flee") while game.player_state(1)["fighting"]
+      play(game, "attack rat")
+
+      assert_operator wounded, :<, 40
+      assert_equal wounded, game.creature_health("rat")
+    end
+
+    test "every death reads the same, and shows the blow that did it" do
+      answers = (1..20).map do |seed|
+        game = two_players_fighting_a_rat(health: 40, attack: 99, seed: seed)
+        play(game, "attack")
+      end
+
+      assert(answers.all? { |answer| answer.match?(/retaliates for \d+ damage!\n\n=== GAME OVER ===\nYou have been defeated by the Rat!/) })
     end
 
     test "a patrolling creature stays while anyone is fighting it" do
@@ -125,17 +156,16 @@ module ClassicGame
 
     private
 
-      def two_players_fighting_a_rat
+      def two_players_fighting_a_rat(health: 1, attack: 1, seed: 42)
         patrol = { "type" => "patrol", "schedule" => [{ "room" => "cellar", "duration" => 1 }, { "room" => "attic", "duration" => 9 }] }
         world = build_world(
           rooms: { "cellar" => { "name" => "Cellar", "description" => "Damp.", "exits" => {}, "creatures" => ["rat"] },
                    "attic" => { "name" => "Attic", "description" => "Dry.", "exits" => {} } },
           items: { "coin" => { "name" => "Coin" } },
-          creatures: { "rat" => { "name" => "Rat", "health" => 1, "attack" => 1, "loot" => ["coin"], "movement" => patrol } }
+          creatures: { "rat" => { "name" => "Rat", "health" => health, "attack" => attack, "loot" => ["coin"], "movement" => patrol } }
         )
-        fight = { "active" => true, "creature_id" => "rat", "creature_health" => 1, "round_number" => 1 }
-        game = build_game(world_data: world)
-        [1, 2].each { |id| put_player(game, player_state_in("cellar", combat: fight.dup), id: id) }
+        game = build_game(world_data: world, seed: seed)
+        [1, 2].each { |id| put_player(game, player_state_in("cellar", fighting: "rat"), id: id) }
         game
       end
   end

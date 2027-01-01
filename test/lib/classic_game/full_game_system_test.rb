@@ -414,20 +414,20 @@ class FullGameSystemTest < ActiveSupport::TestCase
     def phase_combat(game, user)
       r = ex(game, user, "go south")
       assert_includes r[:response], "Dark Cave", "PHASE 6: should enter the cave"
-      assert_not game.player_state(USER_ID).dig("combat", "active"), "no combat yet after entering"
+      assert_not game.player_state(USER_ID)["fighting"], "no combat yet after entering"
 
       r = ex(game, user, "talk to troll")
       assert_includes r[:response], "growls menacingly"
-      assert_not game.player_state(USER_ID).dig("combat", "active"), "no combat after talking (moves:4)"
+      assert_not game.player_state(USER_ID)["fighting"], "no combat after talking (moves:4)"
 
       # 3rd room action - still below threshold
       ex(game, user, "look")
-      assert_not game.player_state(USER_ID).dig("combat", "active"), "no combat on 3rd action"
+      assert_not game.player_state(USER_ID)["fighting"], "no combat on 3rd action"
 
       # 4th room action - troll attacks!
       r = ex(game, user, "look")
       assert_includes r[:response], "troll snarls", "aggro_text should appear on 4th action"
-      assert game.player_state(USER_ID).dig("combat", "active"), "troll should have initiated combat"
+      assert game.player_state(USER_ID)["fighting"], "troll should have initiated combat"
 
       # One-hit kill: troll has 1 HP, min player damage is 1
       r = ex(game, user, "attack")
@@ -435,7 +435,7 @@ class FullGameSystemTest < ActiveSupport::TestCase
       assert_includes r[:response], "drops: Glowing Gem", "loot should be dropped"
       assert_includes r[:response], "passage to the west is now visible", "hidden exit should be revealed"
       assert game.get_flag("troll_slain"), "troll_slain flag should be set"
-      assert_nil game.player_state(USER_ID)["combat"], "combat should be cleared after victory"
+      assert_nil game.player_state(USER_ID)["fighting"], "combat should be cleared after victory"
 
       r = ex(game, user, "look")
       assert_not_includes game.room_state("cave")["creatures"] || [], "troll"
@@ -524,17 +524,17 @@ class FullGameSystemTest < ActiveSupport::TestCase
       assert game.get_flag("troll_slain"),     "troll_slain flag should be set"
 
       assert_not_includes game.room_state("cave")["creatures"] || [], "troll"
-      assert game.exit_revealed?("cave", "west"), "west exit from cave should be permanently revealed"
+      assert game.exit_visible?("cave", "west"), "west exit from cave should be permanently revealed"
     end
 
     # Phase 11: the hound attacks on sight, and a successful flee leaves time to walk out
     def phase_flee(game, user)
       ex(game, user, "go up")
-      ex(game, user, "look") unless game.player_state(USER_ID)["combat"]
-      assert game.player_state(USER_ID).dig("combat", "active"), "PHASE 11: the hound should attack"
+      ex(game, user, "look") unless game.player_state(USER_ID)["fighting"]
+      assert game.player_state(USER_ID)["fighting"], "PHASE 11: the hound should attack"
 
-      10.times { ex(game, user, "flee") if game.player_state(USER_ID)["combat"] }
-      assert_nil game.player_state(USER_ID)["combat"], "fleeing should end the fight"
+      10.times { ex(game, user, "flee") if game.player_state(USER_ID)["fighting"] }
+      assert_nil game.player_state(USER_ID)["fighting"], "fleeing should end the fight"
 
       r = ex(game, user, "go down")
       assert_includes r[:response], "Entrance Hall"

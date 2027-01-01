@@ -27,13 +27,11 @@ module ClassicGame
 
           command = CommandParser.parse(command_text)
 
-          # A dead player can only restart (pending_restart on the player means dead)
-          if ps["pending_restart"] && command[:verb] != :restart
-            return error_response("You are dead. Type RESTART to try again.")
-          end
+          dead = state.dead?(player_id)
+          return error_response("You are dead. Type RESTART to try again.") if dead && command[:verb] != :restart
 
           # Check if a dice roll is pending - route all input to RollHandler
-          if ps["pending_roll"] && !ps["pending_restart"]
+          if ps["pending_roll"] && !dead
             result = Handlers::RollHandler.new(state: state, player_id: player_id).handle(command)
             return process_npc_movement(state, player_id, result)
           end
@@ -65,15 +63,14 @@ module ClassicGame
 
         def check_aggressive_creatures(state, player_id, command, result)
           ps = state.player_state(player_id)
-          return result if ps.dig("combat", "active")
+          return result if ps["fighting"]
           # A defeated player is waiting to restart; nothing attacks a corpse.
-          return result if ps["pending_restart"]
+          return result if state.dead?(player_id)
 
           # Increment room action counter
           ps["room_actions"] ||= {}
           room_id = ps["current_room"]
           ps["room_actions"][room_id] = (ps["room_actions"][room_id] || 0) + 1
-          state.update_player_state(player_id, ps)
 
           room_state = state.room_state(room_id)
           creatures = room_state["creatures"] || []
@@ -85,10 +82,8 @@ module ClassicGame
             next unless creature_def["hostile"]
             next if should_defer_attack?(creature_def, ps, room_id, command, creature_id)
 
-            # Creature attacks - build attack via InteractHandler
-            attack_command = { verb: :attack, target: creature_id, modifier: nil, raw: "attack #{creature_id}" }
-            handler = Handlers::InteractHandler.new(state: state, player_id: player_id)
-            attack_result = handler.handle(attack_command)
+            attack_result = Handlers::CombatHandler.new(state: state, player_id: player_id)
+                                                   .handle({ verb: :attack, target: creature_id })
 
             aggro_text = creature_def["aggro_text"] || "The #{creature_def['name']} attacks you!"
             combined = "#{result[:response]}\n\n#{aggro_text}\n\n#{attack_result[:response]}"
@@ -133,7 +128,7 @@ module ClassicGame
         def get_handler(verb, state:, player_id:)
           # PRIORITY: Route to CombatHandler if in combat
           player_state = state.player_state(player_id)
-          return Handlers::CombatHandler.new(state: state, player_id: player_id) if player_state.dig("combat", "active")
+          return Handlers::CombatHandler.new(state: state, player_id: player_id) if player_state["fighting"]
 
           handler_class = case verb
                           when :go, :enter, :leave, :climb
@@ -144,8 +139,10 @@ module ClassicGame
                             Handlers::ItemHandler
                           when :open, :close, :put
                             Handlers::ContainerHandler
-                          when :talk, :attack, :give
+                          when :talk, :give
                             Handlers::InteractHandler
+                          when :attack
+                            Handlers::CombatHandler
                           when :roll
                             Handlers::RollHandler
                           when :restart
@@ -173,7 +170,7 @@ module ClassicGame
             }
           elsif %w[no n].include?(response_text)
             # Cancel the restart
-            state.update_player_state(player_id, state.player_state(player_id).except("confirming_restart"))
+            state.player_state(player_id).delete("confirming_restart")
 
             {
               success: true,

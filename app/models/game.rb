@@ -30,6 +30,7 @@ class Game < ApplicationRecord
 
   validates :created_by, presence: true
   validates :name, uniqueness: true, allow_nil: true
+  validates :starting_hp, numericality: { greater_than: 0 }, allow_nil: true, on: :create
 
   attr_accessor :skip_game_state_dump
 

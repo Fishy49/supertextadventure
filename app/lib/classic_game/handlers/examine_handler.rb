@@ -51,10 +51,9 @@ module ClassicGame
 
         def creature_text(id, creature)
           description = creature["description"] || "You see #{creature['name']}."
-          combat = player["combat"]
-          return description unless combat && combat["creature_id"] == id
+          return description unless player["fighting"] == id
 
-          health = (combat["creature_health"].to_f / combat["creature_max_health"] * 100).round
+          health = (state.creature_health(id) * 100.0 / creature["health"]).round
           "#{description}\n\nThe creature appears to be at #{health}% health."
         end
     end

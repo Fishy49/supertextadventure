@@ -409,7 +409,7 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
         }
       }
     )
-    combat_state = player_state_in("cave", combat: { "active" => true, "creature_id" => "wolf" })
+    combat_state = player_state_in("cave", fighting: "wolf")
     game = build_game(world_data: world, player_id: USER_ID, player_state: combat_state)
 
     3.times { ClassicGame::NpcMovementProcessor.process(state: game, player_id: USER_ID) }

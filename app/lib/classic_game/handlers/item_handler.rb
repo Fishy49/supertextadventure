@@ -122,11 +122,8 @@ module ClassicGame
         end
 
         def handle_heal(item_id, item_def, use_action)
-          health = player["health"]
-          player["health"] = [health + (use_action["amount"] || 5), player["max_health"]].min
+          healed = state.heal(player_id, use_action["amount"] || 5)
           use_up(item_id) if item_def["consumable"]
-
-          healed = player["health"] - health
           success(use_action["text"] || "You use the #{item_def['name']} and recover #{healed} health!")
         end
 

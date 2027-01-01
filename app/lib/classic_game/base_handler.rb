@@ -105,49 +105,6 @@ module ClassicGame
         "Inside you see: #{names.join(', ')}" if names.any?
       end
 
-      def in_combat?
-        player.dig("combat", "active") == true
-      end
-
-      # Only combat and attacking still work on copies
-      def player_state
-        player
-      end
-
-      def update_player_state(new_state)
-        state.update_player_state(player_id, new_state)
-      end
-
-      def update_room_state(room_id, new_state)
-        state.update_room_state(room_id, new_state)
-      end
-
-      # Get total weapon damage from inventory
-      def get_weapon_damage(inventory)
-        max_damage = 0
-        inventory.each do |item_id|
-          item_def = world.dig("items", item_id)
-          next unless item_def
-
-          weapon_damage = item_def["weapon_damage"] || 0
-          max_damage = weapon_damage if weapon_damage > max_damage
-        end
-        max_damage
-      end
-
-      # Get total defense bonus from armor/shields
-      def get_defense_bonus(inventory)
-        total_defense = 0
-        inventory.each do |item_id|
-          item_def = world.dig("items", item_id)
-          next unless item_def
-
-          defense_bonus = item_def["defense_bonus"] || 0
-          total_defense += defense_bonus
-        end
-        total_defense
-      end
-
       def success(message)
         { success: true, response: message }
       end

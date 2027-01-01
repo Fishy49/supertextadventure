@@ -72,7 +72,7 @@ class CreatureInteractionTest < ActiveSupport::TestCase
     execute_engine(game, user, "look")
 
     ps = game.player_state(USER_ID)
-    assert_nil ps.dig("combat", "active"), "Combat should not be active before threshold"
+    assert_nil ps["fighting"], "Combat should not be active before threshold"
   end
 
   test "hostile creature with moves condition attacks at threshold" do
@@ -100,7 +100,7 @@ class CreatureInteractionTest < ActiveSupport::TestCase
     execute_engine(game, user, "look")
 
     ps = game.player_state(USER_ID)
-    assert_nil ps.dig("combat", "active"), "Combat should not be active on non-talk actions"
+    assert_nil ps["fighting"], "Combat should not be active on non-talk actions"
   end
 
   test "non-hostile creature never auto-attacks" do
@@ -109,7 +109,7 @@ class CreatureInteractionTest < ActiveSupport::TestCase
     5.times { execute_engine(game, user, "look") }
 
     ps = game.player_state(USER_ID)
-    assert_nil ps.dig("combat", "active"), "Non-hostile creature should never initiate combat"
+    assert_nil ps["fighting"], "Non-hostile creature should never initiate combat"
   end
 
   test "hostile creature with room_entries condition attacks after N entries" do

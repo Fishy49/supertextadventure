@@ -54,9 +54,9 @@ module ClassicGame
         "flags" => @game.data["global_flags"],
         "turns" => @game.turn_count,
         "visited" => Array(ps["visited_rooms"]),
-        "in_combat" => ps.dig("combat", "active") == true,
+        "in_combat" => ps["fighting"].present?,
         "pending_roll" => ps["pending_roll"].present?,
-        "dead" => ps["pending_restart"] == true
+        "dead" => @game.dead?(PLAYER)
       }
     end
   end

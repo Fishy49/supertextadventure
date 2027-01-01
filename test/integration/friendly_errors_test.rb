@@ -38,6 +38,15 @@ class FriendlyErrorsTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Name has already been taken"
   end
 
+  test "a game whose players would start dead is refused with a message" do
+    log_in_as users(:player1)
+
+    post games_url, params: { game: { name: "Grim", game_type: "classic", starting_hp: 0 } }
+
+    assert_response :unprocessable_content
+    assert_includes response.body, "Starting hp must be greater than 0"
+  end
+
   test "a world in use is not deleted and the page says why" do
     world = worlds(:qa_test_world)
     Game.create!(name: "Played", game_type: "classic", host: users(:player1), world: world)

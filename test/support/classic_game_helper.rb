@@ -44,16 +44,14 @@ module ClassicGameTestHelper
   end
 
   # Shorthand to build a player_state hash for use in build_game.
-  def player_state_in(room_id, inventory: [], health: 10, max_health: 10, combat: nil)
-    state = {
+  def player_state_in(room_id, inventory: [], health: 10, max_health: 10, fighting: nil)
+    {
       "current_room" => room_id.to_s,
       "inventory" => inventory,
       "health" => health,
       "max_health" => max_health,
       "visited_rooms" => [],
-      "flags" => {}
-    }
-    state["combat"] = combat if combat
-    state
+      "fighting" => fighting
+    }.compact
   end
 end

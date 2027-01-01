@@ -24,6 +24,9 @@ live in `css/input.css`; both layouts link the compiled `/css/main.css`.
 Docs-only plain CSS (code blocks, tables, badges) stays inline in
 `views/docs_layout.erb`.
 
+The three generated parts of `public/` below are committed. CI rebuilds them
+and fails if the committed copies are stale.
+
 ## `public/builder/`
 
 `public/builder/index.html` is the offline World Builder, assembled by

@@ -2,6 +2,9 @@
   "description": "Every place a world document refers to an id defined elsewhere. Paths are dotted; * matches any key of an object or any index of an array. kind names the top-level collection the value must exist in (rooms, items, npcs, creatures), or flag for global flags (which need no definition), or topic for dialogue topic keys. mode is advice for tooling: place means the entity starts there or is obtainable there; set and check say what a flag reference does. when: string restricts a rule to string values, for exits that can be either a room id or an object.",
   "refs": [
     { "path": "meta.starting_room", "kind": "rooms" },
+    { "path": "goal.flag", "kind": "flag", "mode": "check" },
+    { "path": "goal.room", "kind": "rooms" },
+    { "path": "goal.item", "kind": "items" },
 
     { "path": "rooms.*.exits.*", "kind": "rooms", "when": "string" },
     { "path": "rooms.*.exits.*.to", "kind": "rooms" },

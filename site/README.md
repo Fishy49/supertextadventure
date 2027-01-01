@@ -41,6 +41,9 @@ DNS is at DNSimple, so after creating the app, point the apex at the app's
 default `ondigitalocean.app` hostname with an ALIAS record. The certificate
 issues once that resolves.
 
+The three parts of `public/` below are generated and committed. CI builds them
+again and fails if the committed copies are stale.
+
 ## Generating `public/builder/`
 
 `bin/build-builder` assembles the offline World Builder page from the Rails

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "open3"
 
 class GameWorldSyncTest < ActiveSupport::TestCase
   GOOD = {
@@ -20,6 +21,19 @@ class GameWorldSyncTest < ActiveSupport::TestCase
     end
 
     assert_equal ["Good World"], World.where(name: ["Good World", "Bad Exit", "Bad Items"]).pluck(:name)
+  end
+
+  # Starting a console, a rake task or bin/world boots the app but not a server.
+  test "bin/world does not save the files in games/ to the database" do
+    database = ActiveRecord::Base.connection_db_config.database
+    url = ENV["DATABASE_URL"]&.sub(%r{[^/]*\z}, database) || "postgres:///#{database}"
+    World.where(name: "The Crystal Quest").delete_all
+
+    out, status = Open3.capture2e({ "DATABASE_URL" => url }, "bin/world", "check", "games/the_crystal_quest.json",
+                                  chdir: Rails.root.to_s)
+
+    assert status.success?, out
+    assert_not World.exists?(name: "The Crystal Quest")
   end
 
   private

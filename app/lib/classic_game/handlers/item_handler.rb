@@ -66,7 +66,7 @@ module ClassicGame
           return failure("Use what?") unless item_target
 
           # Find the item
-          item_id, item_def = find_carried_item(item_target)
+          item_id, item_def = find_usable_item(item_target)
           return failure("You don't have that item.") unless item_def
 
           # First check if using item on an exit (by direction or keyword)
@@ -102,6 +102,12 @@ module ClassicGame
           end
         end
 
+        # What the player carries, or a fixed thing in the room such as a lever
+        def find_usable_item(name_or_id)
+          fixed = items_in_room.select { |id| world_snapshot.dig("items", id, "takeable") == false }
+          find_item(name_or_id, among: (player_state["inventory"] || []) + fixed)
+        end
+
         def handle_unlock(_item_id, item_def, use_action, modifier)
           required_target = use_action["requires_target"]
 
@@ -126,10 +132,8 @@ module ClassicGame
           new_health = [current_health + heal_amount, max_health].min
           new_player_state["health"] = new_health
 
-          # Remove item if consumable
-          new_player_state["inventory"] = without_one(new_player_state["inventory"], item_id) if item_def["consumable"]
-
           update_player_state(new_player_state)
+          use_up(item_id) if item_def["consumable"]
 
           actual_heal = new_health - current_health
           message = use_action["text"] || "You use the #{item_def['name']} and recover #{actual_heal} health!"
@@ -219,55 +223,6 @@ module ClassicGame
           directions.include?(word.to_s.downcase)
         end
 
-        # Takes the item off the floor, or out of the open container it is in
-        def remove_from_room(item_id)
-          unless current_room_state["items"]&.include?(item_id)
-            return game.remove_from_container(find_item_container(item_id), item_id)
-          end
-
-          new_room_state = current_room_state.merge("modified" => true)
-          new_room_state["items"] = without_one(new_room_state["items"], item_id)
-          update_room_state(player_state["current_room"], new_room_state)
-        end
-
-        def find_item_container(item_id)
-          # Check all items in the room for containers
-          room_items = current_room_state["items"] || []
-          room_items.each do |potential_container_id|
-            container_def = world_snapshot.dig("items", potential_container_id)
-            next unless container_def&.dig("is_container")
-            next unless game.container_open?(potential_container_id)
-
-            contents = game.container_contents(potential_container_id)
-            return potential_container_id if contents.include?(item_id)
-
-            # Recursively check nested containers
-            contents.each do |nested_item_id|
-              nested_container_id = find_item_in_nested_container(item_id, nested_item_id)
-              return nested_container_id if nested_container_id
-            end
-          end
-
-          nil
-        end
-
-        def find_item_in_nested_container(item_id, container_id)
-          container_def = world_snapshot.dig("items", container_id)
-          return nil unless container_def&.dig("is_container")
-          return nil unless game.container_open?(container_id)
-
-          contents = game.container_contents(container_id)
-          return container_id if contents.include?(item_id)
-
-          # Recursively check deeper
-          contents.each do |nested_item_id|
-            nested_container_id = find_item_in_nested_container(item_id, nested_item_id)
-            return nested_container_id if nested_container_id
-          end
-
-          nil
-        end
-
         def handle_use_on_exit(item_id, item_def, direction)
           # Get the exit data
           exit_data = current_room_def.dig("exits", direction.to_s) || current_room_def.dig("exits", direction.to_sym)
@@ -289,11 +244,7 @@ module ClassicGame
           game.unlock_exit(player_state["current_room"], direction, once: !exit_data["permanently_unlock"])
 
           # Consume item if specified
-          if exit_data["consume_item"]
-            new_player_state = player_state.dup
-            new_player_state["inventory"] = without_one(new_player_state["inventory"], item_id)
-            update_player_state(new_player_state)
-          end
+          use_up(item_id) if exit_data["consume_item"]
 
           # Set flag if specified
           game.set_flag(exit_data["sets_flag"], true) if exit_data["sets_flag"]

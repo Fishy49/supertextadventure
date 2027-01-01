@@ -109,6 +109,31 @@ module ClassicGame
         Containers.without_one(item_ids || [], item_id)
       end
 
+      def use_up(item_id)
+        return remove_from_room(item_id) unless item?(item_id)
+
+        update_player_state(player_state.merge("inventory" => without_one(player_state["inventory"], item_id)))
+      end
+
+      # Takes the item off the floor, or out of the open container it is in
+      def remove_from_room(item_id)
+        unless current_room_state["items"]&.include?(item_id)
+          container_id = find_item_container(item_id)
+          return container_id && game.remove_from_container(container_id, item_id)
+        end
+
+        new_room_state = current_room_state.merge("modified" => true)
+        new_room_state["items"] = without_one(new_room_state["items"], item_id)
+        update_room_state(player_state["current_room"], new_room_state)
+      end
+
+      def find_item_container(item_id)
+        items_in_room.find do |id|
+          world_snapshot.dig("items", id, "is_container") && game.container_open?(id) &&
+            game.container_contents(id).include?(item_id)
+        end
+      end
+
       # Check if item is in player's inventory
       def item?(item_id)
         player_state["inventory"]&.include?(item_id)

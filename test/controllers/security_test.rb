@@ -125,6 +125,32 @@ class SecurityTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
+  # ─── Authorization: only owner can touch worlds ───────────────────────────
+
+  test "non-owner cannot see, change or delete a world" do
+    log_in_as users(:player1)
+    world = worlds(:qa_test_world)
+
+    get worlds_url
+    assert_redirected_to root_path
+    get edit_world_url(world)
+    assert_redirected_to root_path
+    patch world_url(world), params: { world: { name: "Mine now" } }
+    assert_redirected_to root_path
+    assert_no_difference("World.count") { delete world_url(world) }
+    assert_equal "QA Test World", world.reload.name
+  end
+
+  test "owner can open and delete a world" do
+    log_in_as users(:owner)
+
+    world = World.create!(name: "Spare", description: "Nobody plays it")
+
+    get edit_world_url(world)
+    assert_response :ok
+    assert_difference("World.count", -1) { delete world_url(world) }
+  end
+
   # ─── Host-only controller access ──────────────────────────────────────────
 
   test "non-host cannot update current context" do

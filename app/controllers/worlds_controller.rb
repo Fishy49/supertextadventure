@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 class WorldsController < ApplicationController
+  before_action :require_owner
   before_action :set_world, only: %i[show edit update destroy]
 
   def index

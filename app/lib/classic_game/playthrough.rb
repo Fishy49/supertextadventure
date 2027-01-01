@@ -2,14 +2,14 @@
 
 module ClassicGame
   # Plays a world through the real engine with no database: one player, one
-  # state in memory. Every command is recorded in #transcript and #state
-  # summarizes where things stand, so a script (or an agent) can check that a
-  # puzzle actually works.
+  # state in memory. Every command is recorded in #transcript and #view shows
+  # where things stand, so a script (or an agent) can check that a puzzle
+  # actually works.
   #
   #   play = ClassicGame::Playthrough.new(world_data, seed: 7)
   #   play.intro          # => "=== Cellar ===\n..."
   #   play.run("take key") # => #<Turn command="take key" response="Taken." success=true>
-  #   play.state          # => { "room" => "cellar", "inventory" => ["key"], ... }
+  #   play.view           # => { "room" => { "id" => "cellar", ... }, "health" => 10, ... }
   class Playthrough
     PLAYER = 1
     Turn = Struct.new(:command, :response, :success, keyword_init: true)
@@ -37,28 +37,12 @@ module ClassicGame
       turn
     end
 
-    def player_state
-      @game.player_state(PLAYER)
-    end
-
     def last_response
       transcript.last&.response.to_s
     end
 
-    def state
-      ps = player_state
-      {
-        "room" => ps["current_room"],
-        "inventory" => Array(ps["inventory"]),
-        "health" => ps["health"],
-        "max_health" => ps["max_health"],
-        "flags" => @game.data["global_flags"],
-        "turns" => @game.turn_count,
-        "visited" => Array(ps["visited_rooms"]),
-        "in_combat" => ps["fighting"].present?,
-        "pending_roll" => ps["pending_roll"].present?,
-        "dead" => @game.dead?(PLAYER)
-      }
+    def view
+      View.for_author(@game, PLAYER)
     end
   end
 end

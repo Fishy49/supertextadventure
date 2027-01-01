@@ -45,7 +45,7 @@ module ClassicGame
             out.puts play.run(command).response
           end
           out.puts
-          print_state(play.state)
+          print_view(play.view)
           OK
         end
 
@@ -61,23 +61,22 @@ module ClassicGame
             end
           end
           out.puts
-          print_state(result.state)
+          print_view(result.view)
           failures = result.failures
           passed = result.expectations.size - failures.size
           out.puts "seed #{result.seed}: #{passed} of #{result.expectations.size} expectations passed"
         end
 
-        def print_state(state)
+        def print_view(view)
           out.puts "--- state ---"
-          out.puts "room: #{state['room']}"
-          out.puts "inventory: #{state['inventory'].join(', ').presence || '(empty)'}"
-          out.puts "health: #{state['health']}/#{state['max_health']}"
-          flags = state["flags"].select { |_, v| v }.keys
+          out.puts "room: #{view['room']['id']}"
+          out.puts "inventory: #{view['inventory'].pluck('id').join(', ').presence || '(empty)'}"
+          out.puts "health: #{view['health']}/#{view['max_health']}"
+          flags = view["flags"].select { |_, v| v }.keys
           out.puts "flags: #{flags.join(', ').presence || '(none)'}"
-          out.puts "turns: #{state['turns']}"
-          out.puts "in combat" if state["in_combat"]
-          out.puts "dice roll pending" if state["pending_roll"]
-          out.puts "dead" if state["dead"]
+          out.puts "turns: #{view['turns']}"
+          doing = { "fighting" => "in combat", "rolling" => "dice roll pending", "dead" => "dead" }[view["status"]]
+          out.puts doing if doing
         end
 
         def emit_result(result)
@@ -86,7 +85,7 @@ module ClassicGame
                  "steps" => result.steps.map do |s|
                    s.to_h.except(:kind).merge("kind" => s.kind.to_s).compact.transform_keys(&:to_s)
                  end,
-                 "state" => result.state
+                 "view" => result.view
                })
         end
     end

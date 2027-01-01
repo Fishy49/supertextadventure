@@ -17,16 +17,15 @@ module ClassicGame
           return refuse(:take_what) if target.blank?
           return take_all if %w[all everything].include?(target)
 
-          carried_contents = player["inventory"].flat_map { |id| state.contents_in_reach(id) }
-          item_id, item_def = find_item(target, among: with_contents(here["items"]) + carried_contents)
+          item_id, item_def = find_item(target, among: loose_items)
           return refuse(:not_here) unless item_def
-          return refuse(:cannot_take, text: item_def["cant_take_msg"]) unless item_def.fetch("takeable", true)
+          return refuse(:cannot_take, text: item_def["cant_take_msg"]) unless takeable?(item_id)
 
           take([item_id])
         end
 
         def take_all
-          item_ids = here["items"].select { |id| world.dig("items", id)&.fetch("takeable", true) }
+          item_ids = here["items"].select { |id| takeable?(id) }
           item_ids.any? ? take(item_ids) : refuse(:nothing_to_take)
         end
 
@@ -49,7 +48,7 @@ module ClassicGame
         def handle_use(target, modifier)
           return refuse(:use_what) unless target
 
-          item_id, item_def = find_usable_item(target)
+          item_id, item_def = find_item(target, among: usable_items)
           return refuse(:no_such_item) unless item_def
 
           use_action = item_def["on_use"]
@@ -68,12 +67,6 @@ module ClassicGame
 
         def used(item_id, text, **facts)
           [event("used", item: item(item_id), text: text, **facts)]
-        end
-
-        # What the player carries, or a fixed thing in the room such as a lever
-        def find_usable_item(name_or_id)
-          fixed = with_contents(here["items"]).select { |id| world.dig("items", id, "takeable") == false }
-          find_item(name_or_id, among: player["inventory"] + fixed)
         end
 
         def handle_unlock(item_id, use_action, modifier)

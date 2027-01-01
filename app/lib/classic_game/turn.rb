@@ -18,10 +18,11 @@ module ClassicGame
     FREE_VERBS = %i[unknown help save quit restart].freeze
 
     def play(text, latest_world)
-      return confirm_restart(text, latest_world) if player["confirming_restart"]
+      status = state.status(player_id)
+      return confirm_restart(text, latest_world) if status == "confirming"
 
       command = CommandParser.parse(text)
-      handler = handler_for(command[:verb])
+      handler = handler_for(status, command[:verb])
       return talk_about_the_game(command) unless handler
 
       # Nobody attacks right after an escape, or while the player rolls dice
@@ -36,11 +37,11 @@ module ClassicGame
 
     private
 
-      def handler_for(verb)
-        return if state.dead?(player_id)
-        return Handlers::RollHandler if player["pending_roll"]
+      def handler_for(status, verb)
+        return if status == "dead"
+        return Handlers::RollHandler if status == "rolling"
         return if %i[save quit].include?(verb)
-        return Handlers::CombatHandler if player["fighting"]
+        return Handlers::CombatHandler if status == "fighting"
 
         HANDLERS.find { |_, verbs| verbs.include?(verb) }&.first
       end

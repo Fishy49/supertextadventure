@@ -19,7 +19,7 @@ module ClassicGame
       test "#{File.basename(file)} can be finished by its walkthrough" do
         result = Walkthrough.run(File.read(file), File.read(script), seed: 1)
         assert result.ok?, result.failures.map { |f| "line #{f.line}: #{f.text} (#{f.detail})" }.join("\n")
-        assert_not result.state["dead"], "the walkthrough ends with the player dead"
+        assert_not_equal "dead", result.view["status"], "the walkthrough ends with the player dead"
       end
     end
   end

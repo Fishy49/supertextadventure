@@ -182,7 +182,7 @@ module ClassicGame
       result = JSON.parse(out)
       assert result["ok"]
       assert_equal(%w[command expect], result["steps"].pluck("kind"))
-      assert_equal "start", result.dig("state", "room")
+      assert_equal "start", result.dig("view", "room", "id")
     end
 
     test "explain lists codes and describes one" do

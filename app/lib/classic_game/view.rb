@@ -1,10 +1,19 @@
 # frozen_string_literal: true
 
 module ClassicGame
-  # What a player can see of the game, as plain data. Whoever shows a game
-  # reads this and never the state itself.
-  class View
+  # Everything one player can see and do now, as plain data. Whoever shows a
+  # game reads this and never the state itself.
+  class View < BaseHandler
     class << self
+      def of(state, player_id)
+        new(state: state, player_id: player_id).to_h
+      end
+
+      # For whoever builds or debugs a world, with what no player is told
+      def for_author(state, player_id)
+        of(state, player_id).merge("flags" => state.data["global_flags"], "turns" => state.turn_count)
+      end
+
       # The reader is not listed among the players who are there
       def room(state, room_id, reader: nil)
         here = state.room_state(room_id)
@@ -21,13 +30,13 @@ module ClassicGame
         }
       end
 
+      def item(state, id)
+        return state.thing("items", id) unless state.container_open?(id)
+
+        state.thing("items", id).merge("contents" => state.contents(id).map { |inside| item(state, inside) })
+      end
+
       private
-
-        def item(state, id)
-          return state.thing("items", id) unless state.container_open?(id)
-
-          state.thing("items", id).merge("contents" => state.contents(id).map { |inside| item(state, inside) })
-        end
 
         def exits(state, room_id)
           visible = state.exits(room_id).select { |direction, _| state.exit_visible?(room_id, direction) }
@@ -38,5 +47,66 @@ module ClassicGame
           end
         end
     end
+
+    def to_h
+      {
+        "status" => state.status(player_id),
+        "health" => player["health"],
+        "max_health" => player["max_health"],
+        "fighting" => (fighting if player["fighting"]),
+        "room" => View.room(state, room_id, reader: player_id),
+        "inventory" => player["inventory"].map { |id| carried(id) },
+        "actions" => actions
+      }.compact
+    end
+
+    private
+
+      def fighting
+        id = player["fighting"]
+        state.thing("creatures", id).merge("health" => state.health_percent(id))
+      end
+
+      def carried(id)
+        View.item(state, id).merge("description" => world.dig("items", id, "description")).compact
+      end
+
+      # What may be typed now: each verb, with the ids of what it can be about
+      def actions
+        case state.status(player_id)
+        when "confirming" then alone("yes", "no")
+        when "dead" then alone("restart")
+        when "rolling" then alone("roll")
+        when "fighting" then alone("attack", "defend", "flee", "look", "inventory").merge(fight_actions.compact_blank)
+        else alone("look", "inventory", "restart").merge(free_actions.compact_blank)
+        end
+      end
+
+      def alone(*verbs)
+        verbs.index_with { [] }
+      end
+
+      def fight_actions
+        { "use" => player["inventory"].select { |id| world.dig("items", id, "combat_effect") }.uniq,
+          "examine" => everything }
+      end
+
+      def free_actions
+        containers = items_in_reach.select { |id| world.dig("items", id, "is_container") }
+        open, closed = containers.partition { |id| state.container_open?(id) }
+        carried = player["inventory"]
+        {
+          "go" => exits.keys.select { |direction| state.exit_visible?(room_id, direction) },
+          "examine" => everything,
+          "take" => loose_items.select { |id| takeable?(id) },
+          "drop" => carried, "use" => usable_items, "open" => closed, "close" => open,
+          "put" => (carried if open.any?), "give" => (carried if here["npcs"].any?),
+          "talk" => here["npcs"] + here["creatures"], "attack" => here["creatures"]
+        }.transform_values { |ids| ids&.uniq }
+      end
+
+      def everything
+        (items_in_reach + here["npcs"] + here["creatures"]).uniq
+      end
   end
 end

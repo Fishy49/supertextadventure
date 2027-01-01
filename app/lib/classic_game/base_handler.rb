@@ -72,6 +72,20 @@ module ClassicGame
         [id, things[id]] if id
       end
 
+      # Everything in reach except what the player holds
+      def loose_items
+        with_contents(here["items"]) + player["inventory"].flat_map { |id| state.contents_in_reach(id) }
+      end
+
+      # What the player carries, or a fixed thing in the room such as a lever
+      def usable_items
+        player["inventory"] + with_contents(here["items"]).reject { |id| takeable?(id) }
+      end
+
+      def takeable?(item_id)
+        world.dig("items", item_id, "takeable") != false
+      end
+
       def items_in_reach
         with_contents(here["items"] + player["inventory"])
       end

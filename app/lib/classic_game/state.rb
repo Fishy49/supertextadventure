@@ -73,6 +73,16 @@ module ClassicGame
       data["player_states"].keys.select { |id| player_state(id)["current_room"] == room_id }
     end
 
+    # What the player is in the middle of. It decides what they may type.
+    def status(player_id)
+      player = player_state(player_id)
+      return "confirming" if player["confirming_restart"]
+      return "dead" if dead?(player_id)
+      return "rolling" if player["pending_roll"]
+
+      player["fighting"] ? "fighting" : "free"
+    end
+
     def dead?(player_id)
       player_state(player_id)["health"].zero?
     end

@@ -38,6 +38,22 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
     assert_includes game.room_state("room_b")["npcs"], "guard"
   end
 
+  test "a patrol stop without a duration lasts one turn" do
+    world = build_world(
+      rooms: { "hall" => { "name" => "Hall", "description" => "Long.", "npcs" => ["guard"], "exits" => {} },
+               "yard" => { "name" => "Yard", "description" => "Open.", "exits" => {} } },
+      npcs: { "guard" => { "name" => "Guard",
+                           "movement" => { "type" => "patrol", "schedule" => [{ "room" => "hall" }, { "room" => "yard" }] } } }
+    )
+    game = build_game(world_data: world)
+
+    replies = Array.new(3) { execute_engine(game, FakeUser.new(USER_ID), "look")[:response] }
+
+    assert_no_match(/leaves/, replies[0])
+    assert_match(/The Guard leaves/, replies[1])
+    assert_match(/The Guard arrives/, replies[2])
+  end
+
   test "patrol NPC cycles back to first room" do
     world = build_world(
       starting_room: "room_a",

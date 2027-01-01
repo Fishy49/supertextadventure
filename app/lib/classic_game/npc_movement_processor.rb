@@ -59,7 +59,7 @@ module ClassicGame
 
           messages = []
 
-          if state["turns_in_step"] > current_step["duration"]
+          if state["turns_in_step"] > (current_step["duration"] || 1)
             next_index = (state["schedule_index"] + 1) % schedule.length
             next_step = schedule[next_index]
 

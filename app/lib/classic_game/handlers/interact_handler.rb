@@ -159,7 +159,7 @@ module ClassicGame
           if accepts_item == item_id
             # Remove item from player inventory
             new_player_state = player_state.dup
-            new_player_state["inventory"] = (new_player_state["inventory"] || []) - [item_id]
+            new_player_state["inventory"] = without_one(new_player_state["inventory"], item_id)
 
             # Give reward item if specified
             if gives_item

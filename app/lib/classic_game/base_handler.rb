@@ -105,6 +105,10 @@ module ClassicGame
         result
       end
 
+      def without_one(item_ids, item_id)
+        Containers.without_one(item_ids || [], item_id)
+      end
+
       # Check if item is in player's inventory
       def item?(item_id)
         player_state["inventory"]&.include?(item_id)

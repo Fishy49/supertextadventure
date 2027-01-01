@@ -49,5 +49,30 @@ module ClassicGame
     test "taking picks the one you do not carry yet" do
       assert_equal "You take the Brass Key.", play(@game, "take key")
     end
+
+    test "using, giving or dropping one of two equal items keeps the other" do
+      world = build_world(
+        rooms: { "barn" => { "name" => "Barn", "description" => "Hay.", "exits" => {}, "items" => %w[apple apple basket], "npcs" => ["cook"] } },
+        items: { "apple" => { "name" => "Apple", "consumable" => true, "on_use" => { "type" => "heal", "amount" => 1 } },
+                 "basket" => { "name" => "Basket", "is_container" => true, "starts_closed" => false, "takeable" => false,
+                               "contents" => %w[apple apple] } },
+        npcs: { "cook" => { "name" => "Cook", "accepts_item" => "apple" } }
+      )
+      game = build_game(world_data: world)
+      carried = -> { game.player_state(1)["inventory"].size }
+
+      play game, "take apple"
+      assert_equal %w[apple basket], game.room_state("barn")["items"]
+      play game, "take apple", "take apple"
+      assert_equal ["apple"], game.container_contents("basket")
+      assert_equal 3, carried.call
+
+      play game, "use apple"
+      assert_equal 2, carried.call
+      play game, "give apple to cook"
+      assert_equal 1, carried.call
+      play game, "take apple", "drop apple"
+      assert_equal 1, carried.call
+    end
   end
 end

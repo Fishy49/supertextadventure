@@ -201,7 +201,7 @@ module ClassicGame
             new_player_state["health"] = new_health
 
             if item_def.fetch("consumable", true)
-              new_player_state["inventory"] = (new_player_state["inventory"] || []) - [item_id]
+              new_player_state["inventory"] = without_one(new_player_state["inventory"], item_id)
             end
 
             # Creature counterattacks

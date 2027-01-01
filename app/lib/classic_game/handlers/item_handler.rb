@@ -35,17 +35,7 @@ module ClassicGame
           update_player_state(new_player_state)
 
           # Remove from room or container
-          container_id = find_item_container(item_id)
-          if container_id
-            # Remove from container
-            game.remove_from_container(container_id, item_id)
-          else
-            # Remove from room
-            new_room_state = current_room_state.dup
-            new_room_state["items"] = (new_room_state["items"] || []) - [item_id]
-            new_room_state["modified"] = true
-            update_room_state(player_state["current_room"], new_room_state)
-          end
+          remove_from_room(item_id)
 
           success("You take the #{item_def['name']}.")
         end
@@ -59,7 +49,7 @@ module ClassicGame
 
           # Remove from inventory
           new_player_state = player_state.dup
-          new_player_state["inventory"] = (new_player_state["inventory"] || []) - [item_id]
+          new_player_state["inventory"] = without_one(new_player_state["inventory"], item_id)
           update_player_state(new_player_state)
 
           # Add to room
@@ -137,7 +127,7 @@ module ClassicGame
           new_player_state["health"] = new_health
 
           # Remove item if consumable
-          new_player_state["inventory"] = (new_player_state["inventory"] || []) - [item_id] if item_def["consumable"]
+          new_player_state["inventory"] = without_one(new_player_state["inventory"], item_id) if item_def["consumable"]
 
           update_player_state(new_player_state)
 
@@ -229,6 +219,17 @@ module ClassicGame
           directions.include?(word.to_s.downcase)
         end
 
+        # Takes the item off the floor, or out of the open container it is in
+        def remove_from_room(item_id)
+          unless current_room_state["items"]&.include?(item_id)
+            return game.remove_from_container(find_item_container(item_id), item_id)
+          end
+
+          new_room_state = current_room_state.merge("modified" => true)
+          new_room_state["items"] = without_one(new_room_state["items"], item_id)
+          update_room_state(player_state["current_room"], new_room_state)
+        end
+
         def find_item_container(item_id)
           # Check all items in the room for containers
           room_items = current_room_state["items"] || []
@@ -290,7 +291,7 @@ module ClassicGame
           # Consume item if specified
           if exit_data["consume_item"]
             new_player_state = player_state.dup
-            new_player_state["inventory"] = (new_player_state["inventory"] || []) - [item_id]
+            new_player_state["inventory"] = without_one(new_player_state["inventory"], item_id)
             update_player_state(new_player_state)
           end
 

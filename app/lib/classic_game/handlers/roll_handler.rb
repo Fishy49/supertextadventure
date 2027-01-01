@@ -35,7 +35,7 @@ module ClassicGame
           new_state = player_state.dup
           new_state.delete("pending_roll")
           if should_consume?(roll_spec, succeeded)
-            new_state["inventory"] = (new_state["inventory"] || []) - [roll_spec["source_item"]]
+            new_state["inventory"] = without_one(new_state["inventory"], roll_spec["source_item"])
           end
           update_player_state(new_state)
 

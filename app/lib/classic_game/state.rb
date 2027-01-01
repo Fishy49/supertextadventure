@@ -26,7 +26,14 @@ module ClassicGame
 
     # Everyone starts again, in the world as it is now. The dice roll on.
     def restart(latest_world)
+      names = data["player_states"].transform_values { |player| player["name"] }
       @data = State.start(latest_world, **data.slice("seed", "starting_hp").symbolize_keys).data
+      seat(names)
+    end
+
+    # Puts everyone who plays in the game, by id and name
+    def seat(names)
+      names.each { |id, name| player_state(id)["name"] = name }
     end
 
     def world
@@ -39,6 +46,10 @@ module ClassicGame
 
     def names(kind, ids)
       ids.map { |id| world.dig(kind, id, "name") || id }
+    end
+
+    def thing(kind, id)
+      { "id" => id, "name" => world.dig(kind, id, "name") || id }
     end
 
     # Every roll in the game. It also moves the seed on.
@@ -56,6 +67,14 @@ module ClassicGame
         "max_health" => data["starting_hp"],
         "visited_rooms" => [starting_room]
       }
+    end
+
+    def name_of(player_id)
+      data.dig("player_states", player_id.to_s, "name")
+    end
+
+    def players_in(room_id)
+      data["player_states"].keys.select { |id| player_state(id)["current_room"] == room_id }
     end
 
     def dead?(player_id)

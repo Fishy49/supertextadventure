@@ -64,9 +64,11 @@ class Game < ApplicationRecord
     messages.where(pending: false).destroy_all
   end
 
-  # A copy for the engine to play on. Nothing is saved until it is written back to game_state.
+  # A copy with everyone who joined. Nothing is saved until it is written back to game_state.
   def state
-    ClassicGame::State.new(game_state.deep_dup)
+    state = ClassicGame::State.new(game_state.dup).copy
+    state.seat(game_users.pluck(:user_id, :character_name))
+    state
   end
 
   private

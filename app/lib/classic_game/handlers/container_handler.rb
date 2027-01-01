@@ -14,18 +14,17 @@ module ClassicGame
       private
 
         def handle_open(target)
-          return failure("Open what?") if target.blank?
+          return refuse(:open_what) if target.blank?
 
           id, container = find_item(target)
-          return failure("You don't see that here.") unless container
-          return failure("You can't open that.") unless container["is_container"]
-          return failure("It's already open.") if state.container_open?(id)
-          return failure(container["locked_message"] || "It's locked.") if locked?(container)
+          return refuse(:not_here) unless container
+          return refuse(:cannot_open) unless container["is_container"]
+          return refuse(:already_open) if state.container_open?(id)
+          return refuse(:locked, text: container["locked_message"]) if locked?(container)
 
           state.open_container(id)
-          opened = container["on_open_message"] ||
-                   "You #{'unlock and ' if container['locked']}open the #{container['name']}."
-          success([opened, inside(id)].compact.join("\n\n"))
+          [event("opened", container: item(id), unlocked: container["locked"], text: container["on_open_message"],
+                           contents: state.contents(id).map { |inside| item(inside) })]
         end
 
         def locked?(container)
@@ -36,35 +35,33 @@ module ClassicGame
         end
 
         def handle_put(target, container_name)
-          return failure("Put what in what?") if target.blank? || container_name.blank?
+          return refuse(:put_what) if target.blank? || container_name.blank?
 
-          item_id, item = find_carried_item(target)
-          return failure("You don't have that.") unless item
+          item_id, = find_carried_item(target)
+          return refuse(:not_carried) unless item_id
 
           id, container = find_item(container_name)
-          return failure("You don't see that here.") unless container
+          return refuse(:not_here) unless container
 
           # Not into itself either, nor into something it contains
-          if !container["is_container"] || with_contents([item_id]).include?(id)
-            return failure("You can't put anything in that.")
-          end
-          return failure("It's closed.") unless state.container_open?(id)
+          return refuse(:cannot_hold) if !container["is_container"] || with_contents([item_id]).include?(id)
+          return refuse(:closed) unless state.container_open?(id)
 
           take_one(item_id, [player["inventory"]])
           state.contents(id) << item_id
-          success("You put the #{item['name']} in the #{container['name']}.")
+          [event("put", item: item(item_id), container: item(id))]
         end
 
         def handle_close(target)
-          return failure("Close what?") if target.blank?
+          return refuse(:close_what) if target.blank?
 
           id, container = find_item(target)
-          return failure("You don't see that here.") unless container
-          return failure("You can't close that.") unless container["is_container"]
-          return failure("It's already closed.") unless state.container_open?(id)
+          return refuse(:not_here) unless container
+          return refuse(:cannot_close) unless container["is_container"]
+          return refuse(:already_closed) unless state.container_open?(id)
 
           state.close_container(id)
-          success(container["on_close_message"] || "You close the #{container['name']}.")
+          [event("closed", container: item(id), text: container["on_close_message"])]
         end
     end
   end

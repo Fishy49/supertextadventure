@@ -1,0 +1,83 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+module ClassicGame
+  # Who reads what. Ann acts, Bob is in the room with her, Cid is next door.
+  class EventTest < ActiveSupport::TestCase
+    include ClassicGameTestHelper
+
+    setup do
+      exits = { "north" => "hall", "west" => { "to" => "attic", "hidden" => true },
+                "east" => { "to" => "attic", "use_item" => "key", "on_unlock" => "The key turns with a groan." } }
+      win = { "message" => "The lid pops open." }
+      @game = build_game(world_data: build_world(
+        rooms: { "cellar" => { "name" => "Cellar", "description" => "Damp.", "exits" => exits, "items" => %w[lamp rope lever statue] },
+                 "hall" => { "name" => "Hall", "description" => "Long.", "exits" => { "south" => "cellar" } },
+                 "attic" => { "name" => "Attic", "description" => "Dusty.", "exits" => {} } },
+        items: { "lamp" => { "name" => "Lamp" }, "rope" => { "name" => "Rope" }, "key" => { "name" => "Key" },
+                 "statue" => { "name" => "Statue", "takeable" => false, "cant_take_msg" => "It weighs a ton." },
+                 "box" => { "name" => "Box", "is_container" => true, "contents" => ["gem"] }, "gem" => { "name" => "Gem" },
+                 "potion" => { "name" => "Potion", "consumable" => true, "on_use" => { "type" => "heal", "amount" => 5 } },
+                 "pick" => { "name" => "Pick", "dice_roll" => { "dc" => 1, "on_success" => win, "on_failure" => win } },
+                 "lever" => { "name" => "Lever", "takeable" => false, "reveals_exit" => { "direction" => "west", "message" => "Clunk!" } } }
+      ))
+      @game.seat(1 => "Ann", 2 => "Bob", 3 => "Cid")
+      @game.player_state(1).merge!("inventory" => %w[box key potion pick], "health" => 7)
+      @game.player_state(3)["current_room"] = "hall"
+    end
+
+    test "what happens to things is seen by everyone in the room" do
+      assert_told "take lamp", "You take the Lamp.", "Ann takes the Lamp."
+      assert_told "drop lamp", "You drop the Lamp.", "Ann drops the Lamp."
+      assert_told "take all", "You take the Rope.\nYou take the Lamp.", "Ann takes the Rope.\nAnn takes the Lamp."
+      assert_told "open box", "You open the Box.\n\nInside you see: Gem", "Ann opens the Box."
+      assert_told "put rope in box", "You put the Rope in the Box.", "Ann puts the Rope in the Box."
+      assert_told "close box", "You close the Box.", "Ann closes the Box."
+      assert_told "use potion", "You use the Potion and recover 3 health!", "Ann uses the Potion."
+      assert_told "use key on east", "The key turns with a groan.", "Ann uses the Key."
+      assert_told "use lever", "Clunk!", "A new exit is revealed: WEST."
+    end
+
+    test "an attempt is private, the dice are for everyone and the outcome is private again" do
+      assert_told "use pick", "You attempt the action... Roll to determine the outcome.\nType ROLL to roll the dice.", ""
+
+      events = type("roll")
+      assert_equal(["everyone", ["1"]], events.pluck("seen_by"))
+      assert_equal %w[dice modifiers], events.first.keys - %w[type seen_by player]
+      assert_match(/\AYou rolled a \d+\. Success!\nThe lid pops open\.\z/, told(events, 1)[:response])
+      assert_equal "", told(events, 2)[:response]
+    end
+
+    test "a refusal and talk about the game are private" do
+      assert_told "take statue", "It weighs a ton.", ""
+      assert_told "take banana", "You don't see that here.", ""
+      assert_told "help", Narrator::HELP, ""
+      assert_told "save", "Your game is saved after every command, so you can stop any time.", ""
+      assert_told "restart", "Restart the game for everyone? All progress will be lost! Continue? (YES/NO)", ""
+      assert_told "no", "Restart cancelled. The game continues...", ""
+    end
+
+    test "a restart is for everyone, and nobody loses their name" do
+      type("restart")
+      events = type("yes")
+
+      assert_equal(["everyone"], events.pluck("seen_by"))
+      assert_match(/\A=== GAME RESTARTED ===/, told(events, 3)[:response])
+      assert_told "take lamp", "You take the Lamp.", "Ann takes the Lamp.", "Ann takes the Lamp."
+    end
+
+    private
+
+      def type(text)
+        execute_engine(@game, FakeUser.new(1), text)[:events]
+      end
+
+      def assert_told(text, ann, bob, cid = "")
+        events = type(text)
+
+        assert_equal(events, JSON.parse(events.to_json))
+        assert_equal([ann, bob, cid], [1, 2, 3].map { |id| told(events, id)[:response] }, text)
+      end
+  end
+end

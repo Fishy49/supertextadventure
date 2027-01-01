@@ -19,28 +19,68 @@ module ClassicGame
       Tips: You can use shortcuts (N instead of NORTH, I instead of INVENTORY)
     HELP
 
+    # Told to the player who did it, then to the others who see it. The
+    # world's author may have a "text" for the first.
     TEXTS = {
-      "help" => HELP,
-      "saved" => "Your game is saved after every command, so you can stop any time.",
-      "restart_asked" => "Restart the game for everyone? All progress will be lost! Continue? (YES/NO)",
-      "restart_cancelled" => "Restart cancelled. The game continues..."
+      "took" => ["You take the %<item>s.", "%<player>s takes the %<item>s."],
+      "dropped" => ["You drop the %<item>s.", "%<player>s drops the %<item>s."],
+      "put" => ["You put the %<item>s in the %<container>s.", "%<player>s puts the %<item>s in the %<container>s."],
+      "opened" => ["You open the %<container>s.", "%<player>s opens the %<container>s."],
+      "unlocked" => ["You unlock and open the %<container>s.", "%<player>s unlocks and opens the %<container>s."],
+      "closed" => ["You close the %<container>s.", "%<player>s closes the %<container>s."],
+      "used" => ["You use the %<item>s.", "%<player>s uses the %<item>s."],
+      "healed" => ["You use the %<item>s and recover %<healed>s health!", "%<player>s uses the %<item>s."],
+      "exit_shown" => ["A new exit is revealed: %<exit>s."] * 2,
+      "attempted" => ["You attempt the action... Roll to determine the outcome."],
+      "already_done" => ["Nothing happens."],
+      "help" => [HELP],
+      "saved" => ["Your game is saved after every command, so you can stop any time."],
+      "restart_asked" => ["Restart the game for everyone? All progress will be lost! Continue? (YES/NO)"],
+      "restart_cancelled" => ["Restart cancelled. The game continues..."]
     }.freeze
 
     REFUSALS = {
-      "dead" => "You are dead. Type RESTART to try again.",
-      "not_understood" => "I don't understand '%<typed>s'. Type HELP for available commands.",
+      "take_what" => "Take what?",
+      "drop_what" => "Drop what?",
+      "use_what" => "Use what?",
+      "open_what" => "Open what?",
+      "close_what" => "Close what?",
+      "put_what" => "Put what in what?",
+      "not_here" => "You don't see that here.",
+      "not_carried" => "You don't have that.",
+      "nothing_to_use" => "You don't have that item.",
+      "nothing_to_take" => "There is nothing here to take.",
+      "cannot_take" => "You can't take that.",
+      "cannot_open" => "You can't open that.",
+      "cannot_close" => "You can't close that.",
+      "cannot_hold" => "You can't put anything in that.",
+      "already_open" => "It's already open.",
+      "already_closed" => "It's already closed.",
+      "locked" => "It's locked.",
+      "closed" => "It's closed.",
+      "no_use_here" => "You can't use that here.",
+      "no_use_there" => "You can't use that there.",
+      "use_on_what" => "Use the %<item>s on what?",
+      "no_effect" => "That won't do anything.",
+      "nothing_happens" => "Nothing happens.",
+      "exit_known" => "You've already discovered that.",
+      "broken_dice" => "Invalid world data: dice roll missing on_success or on_failure.",
       "nothing_to_roll" => "Nothing to roll for.",
       "roll_first" => "You need to ROLL first. Type ROLL to roll the dice.",
+      "dead" => "You are dead. Type RESTART to try again.",
+      "not_understood" => "I don't understand '%<typed>s'. Type HELP for available commands.",
       "yes_or_no" => "Please answer YES or NO."
     }.freeze
 
     # All of these events that the reader may know of
     def self.story(events, reader)
-      events.select { |event| Event.seen_by?(event, reader) }.filter_map { |event| new(event).words }.join("\n\n")
+      events.select { |event| Event.seen_by?(event, reader) }
+            .filter_map { |event| new(event, reader).words.presence }.join("\n\n")
     end
 
-    def initialize(event)
+    def initialize(event, reader)
       @event = event
+      @mine = event["player"]["id"] == reader.to_s
     end
 
     def words
@@ -48,16 +88,39 @@ module ClassicGame
       when "refused" then event["text"] || fill(REFUSALS.fetch(event["reason"]))
       when "started" then started
       when "outcome" then outcome
-      else event["text"] || TEXTS[event["type"]]
+      when "took" then event["items"].map { |item| told("took", item: item["name"]) }.join("\n")
+      when "used" then told(event["healed"] ? "healed" : "used")
+      when "opened" then opened
+      when "attempted" then "#{told}\nType ROLL to roll the dice."
+      else told
       end
     end
 
     private
 
-      attr_reader :event
+      attr_reader :event, :mine
 
-      def fill(template)
-        format(template, event.symbolize_keys)
+      def told(key = event["type"], **facts)
+        own, others = TEXTS[key]
+        return fill(others, **facts) unless mine
+
+        event["text"] || fill(own, **facts)
+      end
+
+      def fill(template, **facts)
+        return unless template
+
+        names = event.transform_values { |value| value.is_a?(Hash) ? value["name"] || "Someone" : value }
+        format(template, exit: event["exit"]&.upcase, **names.except("exit").symbolize_keys, **facts)
+      end
+
+      def listing(label, things)
+        "#{label}: #{things.pluck('name').join(', ')}" if things.any?
+      end
+
+      def opened
+        [told(event["unlocked"] ? "unlocked" : "opened"), (listing("Inside you see", event["contents"]) if mine)]
+          .compact.join("\n\n")
       end
 
       def started

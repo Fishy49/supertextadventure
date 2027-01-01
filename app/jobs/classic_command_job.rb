@@ -30,19 +30,23 @@ class ClassicCommandJob < ApplicationJob
 
     # The engine plays the command on a copy of the state, and the result is saved once.
     def play(game, message)
-      user = message.game_user&.user || User.find(game.created_by)
+      user = message.game_user.user
       result = ClassicGame::Engine.execute(state: game.state, player_id: user.id, command_text: message.content,
                                            latest_world: game.world.world_data)
       game.update!(game_state: result[:state].data)
-      restarted = result[:events].any? { |event| event["type"] == "started" }
-      game.clear_log if restarted
+      game.clear_log if result[:events].any? { |event| event["type"] == "started" }
 
       show_dice(game, message.game_user, result[:events])
       sync_classic_sidebar(game, user, message.game_user)
+      tell(game, result[:events])
+    end
 
-      # No game_user_id, so it reads as the narrator.
-      Message.create!(game: game, content: ClassicGame::Narrator.story(result[:events], user.id),
-                      visible_to_user_ids: restarted ? nil : [user.id])
+    # Players who read the same share a message. No game_user, so it reads as the narrator.
+    def tell(game, events)
+      for_everyone = events.all? { |event| event["seen_by"] == "everyone" }
+      game.game_users.pluck(:user_id).group_by { |id| ClassicGame::Narrator.story(events, id) }.each do |story, ids|
+        game.messages.create!(content: story, visible_to_user_ids: (ids unless for_everyone)) if story.present?
+      end
     end
 
     def show_dice(game, game_user, events)
@@ -53,8 +57,6 @@ class ClassicCommandJob < ApplicationJob
     end
 
     def sync_classic_sidebar(game, user, game_user)
-      return unless game_user && game.classic?
-
       new_health = game.state.player_state(user.id)["health"]
 
       # Sync health without callbacks - the engine already reports health in output

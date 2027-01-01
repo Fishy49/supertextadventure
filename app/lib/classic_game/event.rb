@@ -4,21 +4,25 @@ module ClassicGame
   # One thing that happened in a game, as plain data. "seen_by" lists the ids
   # of the players who may know of it, or says "everyone".
   module Event
+    # What changes a room is seen by everyone in it. What a player learns is
+    # for that player alone.
     SEEN_BY = {
       "everyone" => %w[started rolled],
-      "player" => %w[text refused help saved restart_asked restart_cancelled outcome]
+      "room" => %w[took dropped put opened closed used exit_shown],
+      "player" => %w[text refused help saved restart_asked restart_cancelled attempted outcome already_done]
     }.freeze
 
     module_function
 
-    def build(type, player_id:, **facts)
-      player = { "id" => player_id.to_s }
-      { "type" => type, "seen_by" => seen_by(type, player_id), "player" => player, **facts.stringify_keys }.compact
+    def build(state, type, player_id:, room_id: nil, **facts)
+      player = { "id" => player_id.to_s, "name" => state.name_of(player_id) }
+      { "type" => type, "seen_by" => seen_by(state, type, player_id, room_id),
+        "player" => player, **facts.stringify_keys }.compact
     end
 
-    def seen_by(type, player_id)
+    def seen_by(state, type, player_id, room_id)
       audience, = SEEN_BY.find { |_, types| types.include?(type) } || raise(ArgumentError, "unknown event #{type}")
-      audience == "player" ? [player_id.to_s] : audience
+      { "everyone" => "everyone", "player" => [player_id.to_s] }[audience] || state.players_in(room_id)
     end
 
     def seen_by?(event, player_id)

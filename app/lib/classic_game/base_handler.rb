@@ -106,7 +106,11 @@ module ClassicGame
       end
 
       def event(type, **facts)
-        Event.build(type, player_id: player_id, **facts)
+        Event.build(state, type, player_id: player_id, room_id: room_id, **facts)
+      end
+
+      def item(item_id)
+        state.thing("items", item_id)
       end
 
       def refuse(reason, **facts)

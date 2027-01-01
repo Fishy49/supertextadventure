@@ -56,6 +56,22 @@ class ClassicGameWebTest < ActionDispatch::IntegrationTest
     assert_not_includes messages_shown(game), "You take the Rusty Key."
   end
 
+  test "players in the same room see what a player does, players elsewhere do not" do
+    game = create_game
+    [[:player2, "Bob"], [:player3, "Cid"]].each { |user, name| game.game_users.create!(user: users(user), character_name: name) }
+    log_in_as users(:player3)
+    say game, "south"
+    log_in_as users(:player1)
+    say game, "take rusty key"
+
+    seen = "Player1 The User takes the Rusty Key."
+    assert_not_includes messages_shown(game), seen
+    log_in_as users(:player2)
+    assert_includes messages_shown(game), seen
+    log_in_as users(:player3)
+    assert_not_includes messages_shown(game), seen
+  end
+
   test "everyone is told when the game restarts" do
     game = create_game
     game.game_users.create!(user: users(:player2), character_name: "Bob")

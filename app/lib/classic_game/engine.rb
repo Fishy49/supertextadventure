@@ -12,7 +12,7 @@ module ClassicGame
     rescue StandardError => e
       Rails.logger.error("ClassicGame::Engine error: #{e.full_message(highlight: false)}")
       text = "Something went wrong: #{e.message}"
-      { events: [Event.build("refused", player_id: player_id, reason: "error", text: text)], state: state }
+      { events: [Event.build(state, "refused", player_id: player_id, reason: "error", text: text)], state: state }
     end
   end
 end

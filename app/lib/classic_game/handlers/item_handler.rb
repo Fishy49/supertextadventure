@@ -23,20 +23,15 @@ module ClassicGame
           return take_all if %w[all everything].include?(target)
 
           # Find the item
-          item_id, item_def = find_item(target, among: items_in_room)
+          carried_contents = (player_state["inventory"] || []).flat_map { |id| get_all_items_in_container(id) }
+          item_id, item_def = find_item(target, among: items_in_room + carried_contents)
           return failure("You don't see that here.") unless item_def
 
           # Check if it's takeable
           return failure(item_def["cant_take_msg"] || "You can't take that.") unless item_def.fetch("takeable", true)
 
-          # Add to inventory
-          new_player_state = player_state.dup
-          new_player_state["inventory"] ||= []
-          new_player_state["inventory"] << item_id
-          update_player_state(new_player_state)
-
-          # Remove from room or container
-          remove_from_room(item_id)
+          take_away(item_id)
+          update_player_state(player_state.merge("inventory" => (player_state["inventory"] || []) + [item_id]))
 
           success("You take the #{item_def['name']}.")
         end

@@ -34,6 +34,21 @@ module ClassicGame
         end
       end
 
+      test "a carried bag gives up what is in it" do
+        world = WORLD.deep_dup
+        world["items"]["bag"] = { "name" => "Bag", "is_container" => true, "starts_closed" => false, "contents" => ["pouch"] }
+        world["items"]["pouch"] = { "name" => "Pouch", "is_container" => true, "starts_closed" => false, "contents" => ["coin"] }
+        world["items"]["coin"] = { "name" => "Coin" }
+        world["rooms"]["hall"]["items"] << "bag"
+
+        each_game(world) do |game|
+          assert_equal "You take the Coin.", play(game, "take bag", "take coin")
+          assert_equal %w[bag coin], game.player_state(1)["inventory"]
+          assert_equal "You don't see that here.", play(game, "take coin")
+          assert_equal "You don't see that here.", play(game, "close bag", "take pouch")
+        end
+      end
+
       test "a container that starts open stays open after a take" do
         each_game do |game|
           play game, "take apple"

@@ -134,13 +134,13 @@ module ClassicGame
       end
 
       def use_up(item_id)
-        return remove_from_room(item_id) unless item?(item_id)
+        return take_away(item_id) unless item?(item_id)
 
         update_player_state(player_state.merge("inventory" => without_one(player_state["inventory"], item_id)))
       end
 
       # Takes the item off the floor, or out of the open container it is in
-      def remove_from_room(item_id)
+      def take_away(item_id)
         unless current_room_state["items"]&.include?(item_id)
           container_id = find_item_container(item_id)
           return container_id && game.remove_from_container(container_id, item_id)
@@ -152,7 +152,7 @@ module ClassicGame
       end
 
       def find_item_container(item_id)
-        items_in_room.find do |id|
+        reachable_items.find do |id|
           world_snapshot.dig("items", id, "is_container") && game.container_open?(id) &&
             game.container_contents(id).include?(item_id)
         end

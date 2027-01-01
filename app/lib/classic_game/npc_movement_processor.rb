@@ -5,15 +5,14 @@ module ClassicGame
   class NpcMovementProcessor
     class << self
       # One turn passes. Gives who left and who arrived.
-      def process(state:, player_id:)
+      def process(state)
         state.increment_turn_count
-        player_room = state.player_state(player_id)["current_room"]
 
         %w[npcs creatures].flat_map do |kind|
           (state.world[kind] || {}).flat_map do |id, entity|
             next [] if entity["movement"].nil? || state.fought?(id)
 
-            destination = destination_of(state, id, entity["movement"], player_room)
+            destination = destination_of(state, id, entity["movement"])
             destination ? move(state, kind, id, destination) : []
           end
         end
@@ -51,22 +50,22 @@ module ClassicGame
         end
 
         # The room to be in from now on, or nil to stay
-        def destination_of(state, id, movement, player_room)
+        def destination_of(state, id, movement)
           progress = state.npc_movement_state(id)
-          return next_stop(progress, movement["schedule"], player_room) if movement["type"] == "patrol"
+          return next_stop(state, progress, movement["schedule"]) if movement["type"] == "patrol"
           return if progress["triggered"] || !state.get_flag(movement["trigger_flag"])
 
           progress["triggered"] = true
           movement["destination"]
         end
 
-        def next_stop(progress, schedule, player_room)
+        def next_stop(state, progress, schedule)
           index = progress["schedule_index"] ||= 0
           progress["turns_in_step"] = (progress["turns_in_step"] || 0) + 1
           return if progress["turns_in_step"] <= (schedule[index]["duration"] || 1)
 
           index = (index + 1) % schedule.length
-          return if schedule[index]["blocked_while_player_in"]&.include?(player_room)
+          return if schedule[index]["blocked_while_player_in"]&.any? { |room_id| state.players_in(room_id).any? }
 
           progress["schedule_index"] = index
           progress["turns_in_step"] = 1

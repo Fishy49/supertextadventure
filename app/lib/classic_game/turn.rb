@@ -31,7 +31,7 @@ module ClassicGame
       return events if FREE_VERBS.include?(command[:verb])
 
       events += creatures_attack(command) unless truce
-      events += NpcMovementProcessor.process(state: state, player_id: player_id)
+      events += NpcMovementProcessor.process(state)
       events.reject { |event| event["seen_by"].empty? }
     end
 

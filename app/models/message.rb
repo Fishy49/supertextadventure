@@ -11,14 +11,14 @@ class Message < ApplicationRecord
 
   scope :latest, -> { order(id: :desc) }
   scope :oldest, -> { order(id: :asc) }
-  scope :for_game, ->(game) { where(game_id: game.id, is_system_message: false).latest }
+  scope :for_game, ->(game) { where(game_id: game.id).latest }
   scope :visible_to, ->(user) { where("visible_to_user_ids IS NULL OR ? = ANY(visible_to_user_ids)", user.id) }
   before_create :parse_dice_rolls
   before_create -> { self.pending = true }, if: proc { game.classic? && player_message? }
 
-  after_create_commit -> { streams.each { |s| broadcast_append_to(*s) } }, unless: proc { is_system_message? }
-  after_update_commit -> { streams.each { |s| broadcast_replace_to(*s) } }, unless: proc { is_system_message? }
-  after_create_commit :set_user_active_at, unless: proc { is_system_message? }
+  after_create_commit -> { streams.each { |s| broadcast_append_to(*s) } }
+  after_update_commit -> { streams.each { |s| broadcast_replace_to(*s) } }
+  after_create_commit :set_user_active_at
   after_create_commit :enqueue_classic_command, if: :pending?
 
   def event?
@@ -30,12 +30,10 @@ class Message < ApplicationRecord
   end
 
   def player_message?
-    !event? && !host_message? && !is_system_message?
+    !event? && !host_message?
   end
 
   def display_name
-    return sender_name if sender_name.present?
-
     game_user&.character_name || game.host_display_name
   end
 

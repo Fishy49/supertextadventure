@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2027_01_01_000005) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_000006) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -18,12 +18,10 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_000005) do
   create_table "game_users", force: :cascade do |t|
     t.datetime "active_at"
     t.boolean "can_message", default: true
-    t.text "character_description"
     t.string "character_name", null: false
     t.datetime "created_at", null: false
     t.integer "current_health"
     t.bigint "game_id", null: false
-    t.boolean "is_active", default: true
     t.integer "max_health"
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
@@ -33,7 +31,6 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_000005) do
   end
 
   create_table "games", force: :cascade do |t|
-    t.datetime "closed_at"
     t.datetime "created_at", null: false
     t.integer "created_by"
     t.text "current_context"
@@ -41,13 +38,10 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_000005) do
     t.boolean "enable_hp", default: true
     t.jsonb "game_state", default: {}, null: false
     t.string "game_type"
-    t.datetime "host_active_at"
     t.string "host_display_name"
     t.boolean "is_current_context_ascii", default: false
-    t.boolean "is_friends_only"
     t.integer "max_players"
     t.string "name"
-    t.datetime "opened_at"
     t.integer "starting_hp", default: 10
     t.string "status"
     t.datetime "updated_at", null: false
@@ -65,8 +59,6 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_000005) do
     t.string "event_type"
     t.bigint "game_id", null: false
     t.bigint "game_user_id"
-    t.boolean "is_system_message", default: false
-    t.string "sender_name"
     t.datetime "updated_at", null: false
     t.boolean "pending", default: false, null: false
     t.bigint "visible_to_user_ids", array: true

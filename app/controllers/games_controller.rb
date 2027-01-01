@@ -22,13 +22,7 @@ class GamesController < ApplicationController
 
     @game.with_lock do
       if @game.can_user_join?(current_user)
-        game_user_params = {
-          user_id: current_user.id,
-          character_name: params[:character_name],
-          character_description: params[:character_description]
-        }
-
-        @game_user = @game.game_users.create(game_user_params)
+        @game_user = @game.game_users.create(user: current_user, character_name: params[:character_name])
       end
 
       @game.update(status: :closed) if @game_user&.valid? && @game.max_players?
@@ -48,11 +42,7 @@ class GamesController < ApplicationController
   end
 
   def show
-    if @game.host?(current_user)
-      @game.update(host_active_at: DateTime.now)
-    else
-      @game.game_user(current_user).update(active_at: DateTime.now)
-    end
+    @game.game_user(current_user).update(active_at: DateTime.now) unless @game.host?(current_user)
 
     @pagy, @messages = pagy(Message.for_game(@game).visible_to(current_user), items: 10)
   end
@@ -100,8 +90,7 @@ class GamesController < ApplicationController
     end
 
     def game_params
-      params.expect(game: %i[uuid name game_type status opened_at closed_at
-                             is_friends_only max_players description host_display_name
+      params.expect(game: %i[uuid name game_type status max_players description host_display_name
                              current_context is_current_context_ascii enable_hp starting_hp world_id])
     end
 

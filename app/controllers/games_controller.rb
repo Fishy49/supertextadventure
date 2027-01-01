@@ -89,7 +89,6 @@ class GamesController < ApplicationController
 
     respond_to do |format|
       format.html { redirect_to games_url, notice: t(:game_destroyed) }
-      format.json { head :no_content }
       format.turbo_stream { render turbo_stream: turbo_stream.remove(game_dom_id) }
     end
   end

@@ -66,7 +66,7 @@ module ClassicGame
 
     test "every invalid fixture's expected codes come from the documented set" do
       documented = %w[schema.invalid starting_room.missing ref.missing topic.missing dice.outcomes dice.consume_on
-                      attack_condition.invalid]
+                      attack_condition.invalid container.placed_twice]
       Dir[FIXTURES.join("invalid/*.expected.json")].each do |file|
         JSON.parse(File.read(file)).fetch("codes").each do |code|
           assert_includes documented, code, "#{File.basename(file)} expects undocumented code #{code}"

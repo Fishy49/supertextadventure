@@ -42,7 +42,7 @@ module ClassicGame
     end
 
     def errors
-      @errors ||= schema_errors + reference_errors
+      @errors ||= schema_errors + reference_errors + container_errors
     end
 
     def valid?
@@ -134,6 +134,17 @@ module ClassicGame
 
         { code: "topic.missing", path: path,
           message: "#{path} names dialogue topic '#{value}', which no matching NPC defines." }
+      end
+
+      # What is in a container cannot be in two places, and two containers could hold each other
+      def container_errors
+        placed = WorldPaths.collect_refs(world).select { |ref| ref.mode == "place" && ref.kind == "item" }
+        placed.group_by(&:id).filter_map do |id, refs|
+          next unless refs.many? && defined_at?("items", id) && world["items"][id]["is_container"] == true
+
+          { code: "container.placed_twice", path: "items.#{id}",
+            message: "Container '#{id}' is in more than one place: #{refs.map(&:path).join(', ')}." }
+        end
       end
 
       # Like world.dig, which raises when it meets text or a list on the way

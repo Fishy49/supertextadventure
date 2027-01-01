@@ -19,6 +19,8 @@ module ClassicGame
         "dice.consume_on" => ["consume_on must be failure, success, or any.", "Pick one of those three."],
         "attack_condition.invalid" => ["attack_condition takes exactly one of moves, room_entries, on_talk.",
                                        "Keep a single key. Unknown keys make the creature never attack."],
+        "container.placed_twice" => ["A container may be in one place only: a room, another container, loot or a gift.",
+                                     "Move it: bin/world place FILE ITEM TARGET. Or add a second container."],
         "flag.never_set" => ["Something checks this flag but nothing sets it, so the check can never pass.",
                              "Add sets_flag somewhere (an exit, item on_use, dialogue topic, creature defeat)."],
         "flag.never_checked" => ["A flag is set but nothing reads it.", "Harmless; remove it or gate something on it."],

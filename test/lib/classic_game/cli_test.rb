@@ -247,7 +247,7 @@ module ClassicGame
 
     test "every contract and lint code has an explanation" do
       codes = %w[schema.invalid starting_room.missing ref.missing topic.missing
-                 dice.outcomes dice.consume_on attack_condition.invalid]
+                 dice.outcomes dice.consume_on attack_condition.invalid container.placed_twice]
       (codes + WorldLinter::LINT_CODES).each do |code|
         assert Cli::Inspect::EXPLANATIONS.key?(code), "no explanation for #{code}"
       end

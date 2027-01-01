@@ -1,0 +1,35 @@
+{
+  "meta": {
+    "name": "Minimal",
+    "description": "The smallest valid world.",
+    "starting_room": "start"
+  },
+  "rooms": {
+    "start": {
+      "name": "Start",
+      "description": "An empty room.",
+      "exits": {},
+      "items": [
+        "bag"
+      ]
+    }
+  },
+  "items": {
+    "bag": {
+      "name": "Bag",
+      "description": "A bag in a box in the bag.",
+      "is_container": true,
+      "contents": [
+        "box"
+      ]
+    },
+    "box": {
+      "name": "Box",
+      "description": "A box.",
+      "is_container": true,
+      "contents": [
+        "bag"
+      ]
+    }
+  }
+}

@@ -42,6 +42,18 @@ module ClassicGame
         assert_equal "You don't see that here.", play(game, "close bag", "take pouch")
       end
 
+      # The validator refuses such a world, but a saved game may still hold one
+      test "containers that hold each other do not loop" do
+        game = build_game(world_data: build_world(
+          rooms: { "hall" => { "name" => "Hall", "description" => "A hall.", "items" => ["bag"] } },
+          items: { "bag" => { "name" => "Bag", "is_container" => true, "contents" => ["box"] },
+                   "box" => { "name" => "Box", "is_container" => true, "contents" => ["bag"] } }
+        ))
+
+        assert_equal "You take the Box.", play(game, "open bag", "open box", "take box")
+        assert_includes play(game, "look"), "Bag"
+      end
+
       test "a container that starts open stays open after a take" do
         game = build_game(world_data: WORLD)
 

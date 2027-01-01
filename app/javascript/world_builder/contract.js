@@ -138,6 +138,15 @@ function referenceErrors(world, refsTable) {
   });
   return out;
 }
+// What is in a container cannot be in two places, and two containers could hold each other
+function containerErrors(world, refsTable) {
+  const places = new Map();
+  walkRefs(world, refsTable, ({ rule, id, segments }) => {
+    if (rule.mode === "place" && rule.kind === "items") places.set(id, (places.get(id) || []).concat(segments.join(".")));
+  });
+  return [...places].filter(([id, paths]) => paths.length > 1 && dig(world, ["items", id, "is_container"]) === true)
+    .map(([id, paths]) => ({ code: "container.placed_twice", path: "items." + id, message: "Container '" + id + "' is in more than one place: " + paths.join(", ") + "." }));
+}
 function dig(obj, keys) { let n = obj; for (const k of keys) { if (!isObj(n)) return undefined; n = n[k]; } return n; }
 
 // ---------- the contract ----------
@@ -164,10 +173,10 @@ export function validateContract(world, contract) {
     const path = err.pointer.replace(/^\//, "").replace(/\//g, ".");
     return { code: schemaCode(err), path, message: schemaMessage(err, path, w) };
   });
-  return schemaErrors.concat(referenceErrors(w, contract.refs));
+  return schemaErrors.concat(referenceErrors(w, contract.refs), containerErrors(w, contract.refs));
 }
 
-export const CONTRACT_CODES = ["schema.invalid", "starting_room.missing", "ref.missing", "topic.missing", "dice.outcomes", "dice.consume_on", "attack_condition.invalid"];
+export const CONTRACT_CODES = ["schema.invalid", "starting_room.missing", "ref.missing", "topic.missing", "dice.outcomes", "dice.consume_on", "attack_condition.invalid", "container.placed_twice"];
 
 // ---------- lint ----------
 

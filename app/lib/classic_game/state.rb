@@ -207,10 +207,10 @@ module ClassicGame
     end
 
     # What can be taken out of an item, however deep: nothing unless it is an open container
-    def contents_in_reach(item_id)
-      return [] unless container_open?(item_id)
+    def contents_in_reach(item_id, around = [])
+      return [] if around.include?(item_id) || !container_open?(item_id)
 
-      contents(item_id).flat_map { |id| [id, *contents_in_reach(id)] }
+      contents(item_id).flat_map { |id| [id, *contents_in_reach(id, [*around, item_id])] }
     end
 
     def turn_count

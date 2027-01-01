@@ -6,17 +6,20 @@ A complete text adventure game engine for creating classic dungeon-crawl and exp
 
 ### Core Components
 
-1. **World Model** - Defines world templates (rooms, items, NPCs, creatures)
-2. **Game Model** - Stores game state (snapshots world template + player/room states)
-3. **CommandParser** - Parses natural language commands into structured actions
-4. **Engine** - Orchestrates command execution
-5. **Handlers** - Specialized handlers for different command types
+1. **World** - The template: rooms, items, NPCs, creatures
+2. **State** - One game as plain data, with a copy of its world and the seed of its dice
+3. **Engine** - `Engine.execute(state:, player_id:, command_text:)` gives the answer and the new state
+4. **CommandParser** - Turns typed text into a verb, a target and a modifier
+5. **Turn** - Decides what a command may do now and what it sets in motion
+6. **Handlers** - What each kind of command does
+
+The engine reads and writes no database, clock or global randomness. The same
+state and the same command always give the same result.
 
 ### Data Flow
 
-```
-Player Input → CommandParser → Engine → Handler → GameState Update → Response
-```
+`ClassicCommandJob` locks the game row, calls the engine with `game.state` and
+saves the new state once.
 
 ## World Definition Format
 
@@ -128,44 +131,38 @@ Worlds are defined in JSONB with the following structure:
 
 ## Game State Structure
 
-Stored in `Game#game_state` JSONB column:
+`ClassicGame::State` holds it, and the `Game#game_state` JSONB column stores it:
 
 ```json
 {
-  "world_snapshot": {
-    // Copy of world_data at game creation time
-    // Isolates game from future world template changes
-  },
+  "world_snapshot": {},
+  "seed": 8123377,
+  "starting_hp": 10,
+  "turn_count": 12,
   "player_states": {
-    "user_123": {
+    "1": {
       "current_room": "entrance",
       "inventory": ["torch", "key"],
-      "health": 100,
+      "health": 7,
+      "max_health": 10,
       "visited_rooms": ["entrance", "hall"],
-      "flags": { "met_guard": true }
+      "fighting": "goblin"
     }
   },
+  "creature_health": { "goblin": 4 },
   "room_states": {
-    "entrance": {
-      "items": ["scroll"],
-      "npcs": ["guard"],
-      "modified": true
-    }
+    "entrance": { "items": ["scroll"], "npcs": ["guard"], "creatures": [] }
   },
-  "global_flags": {
-    "gate_opened": false,
-    "quest_complete": true
-  },
-  "unlocked_exits": {
-    "entrance_north": true,
-    "vault_east": true
-  },
-  "revealed_exits": {
-    "library_secret": true,
-    "study_hidden": true
-  }
+  "container_states": { "chest": { "open": true, "contents": ["ring"] } },
+  "global_flags": { "gate_opened": true },
+  "unlocked_exits": { "entrance_north": true, "vault_east": "once" },
+  "revealed_exits": { "library_secret": true },
+  "npc_movement": {}
 }
 ```
+
+`world_snapshot` is a copy of the world from when the game was created, so later
+changes to the world do not reach it. RESTART takes the newest version.
 
 ## Creating a New World
 

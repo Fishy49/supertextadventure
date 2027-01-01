@@ -45,45 +45,25 @@ module ClassicGame
           success("You drop the #{item_def['name']}.")
         end
 
-        def handle_use(item_target, modifier)
-          return failure("Use what?") unless item_target
+        def handle_use(target, modifier)
+          return failure("Use what?") unless target
 
-          # Find the item
-          item_id, item_def = find_usable_item(item_target)
+          item_id, item_def = find_usable_item(target)
           return failure("You don't have that item.") unless item_def
 
-          # First check if using item on an exit (by direction or keyword)
-          if modifier
-            exit_direction = find_exit(modifier)
-            if exit_direction && !unlocks?(item_def["on_use"], exits[exit_direction])
-              return handle_use_on_exit(item_id, item_def, exit_direction)
-            end
+          use_action = item_def["on_use"]
+          direction = find_exit(modifier) if modifier
+          if direction && !unlocks?(use_action, exits[direction])
+            return handle_use_on_exit(item_id, item_def, direction)
           end
-
-          # Check if item triggers a dice roll
           return handle_dice_roll_trigger(item_id, item_def) if item_def["dice_roll"]
-
-          # Check if item reveals an exit
           return handle_reveal_exit(item_def["reveals_exit"]) if item_def["reveals_exit"]
 
-          # Check if it has a use action
-          use_action = item_def["on_use"]
-
-          return failure("You can't use that here.") if use_action.nil?
-
-          # Handle different types of use actions
-          case use_action["type"]
-          when "unlock"
-            handle_unlock(item_def, use_action, modifier)
-          when "message"
-            success(use_action["text"] || "You use the #{item_def['name']}.")
-          when "heal"
-            handle_heal(item_id, item_def, use_action)
-          when "script"
-            # For future: custom script execution
-            failure("That doesn't do anything right now.")
-          else
-            failure("You can't use that here.")
+          case use_action&.dig("type")
+          when "unlock" then handle_unlock(item_def, use_action, modifier)
+          when "message" then success(use_action["text"] || "You use the #{item_def['name']}.")
+          when "heal" then handle_heal(item_id, item_def, use_action)
+          else failure("You can't use that here.")
           end
         end
 
@@ -134,17 +114,15 @@ module ClassicGame
             return failure("Invalid world data: dice roll missing on_success or on_failure.")
           end
 
-          # Prevent re-triggering a roll whose success flag is already set
+          # A roll that was won once is not rolled again
           success_flag = roll_data.dig("on_success", "sets_flag")
           if success_flag && state.get_flag(success_flag)
-            completed_msg = roll_data["completed_message"] || "Nothing happens."
-            return success(completed_msg)
+            return success(roll_data["completed_message"] || "Nothing happens.")
           end
 
           player["pending_roll"] = roll_data.merge("source_item" => item_id)
-          attempt_message = roll_data["attempt_message"] ||
-                            "You attempt the action... Roll to determine the outcome."
-          success("#{attempt_message}\nType ROLL to roll the dice.")
+          attempt = roll_data["attempt_message"] || "You attempt the action... Roll to determine the outcome."
+          success("#{attempt}\nType ROLL to roll the dice.")
         end
 
         def handle_reveal_exit(reveal)

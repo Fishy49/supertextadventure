@@ -6,6 +6,9 @@ class Message < ApplicationRecord
 
   serialize :event_data
 
+  # The database cannot store a NUL character
+  normalizes :content, with: ->(content) { content.delete("\u0000") }
+
   scope :latest, -> { order(id: :desc) }
   scope :oldest, -> { order(id: :asc) }
   scope :for_game, ->(game) { where(game_id: game.id, is_system_message: false).latest }

@@ -31,6 +31,7 @@ class Game < ApplicationRecord
   after_create_commit :setup_classic_game, if: :classic?
 
   validates :created_by, presence: true
+  validates :name, uniqueness: true, allow_nil: true
 
   attr_accessor :skip_game_state_dump
 

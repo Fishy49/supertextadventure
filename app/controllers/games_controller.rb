@@ -23,6 +23,7 @@ class GamesController < ApplicationController
 
   def join
     authorize! :join, @game
+    return redirect_to game_url(id: @game.uuid) if @game.user_in_game?(current_user)
 
     @game.with_lock do
       if @game.can_user_join?(current_user)
@@ -35,11 +36,11 @@ class GamesController < ApplicationController
         @game_user = @game.game_users.create(game_user_params)
       end
 
-      @game.update(status: :closed) if @game_user.valid? && @game.max_players?
+      @game.update(status: :closed) if @game_user&.valid? && @game.max_players?
     end
 
     respond_to do |format|
-      if @game_user.valid?
+      if @game_user&.valid?
         format.html { redirect_to game_url(id: @game.uuid), notice: t(:ye_joined) }
       else
         format.html { redirect_to tavern_url, notice: t(:join_failed) }

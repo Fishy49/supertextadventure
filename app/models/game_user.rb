@@ -6,6 +6,8 @@ class GameUser < ApplicationRecord
   has_many :messages, inverse_of: :game_user, dependent: :nullify
   # has_many :inventory, class_name: "InventoryItem", inverse_of: :game_user, dependent: :destroy
 
+  validates :character_name, presence: true, on: :create
+
   scope :joined, -> { order(id: :asc) }
 
   before_create :check_game_users_count

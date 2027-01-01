@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class World < ApplicationRecord
+  has_many :games, dependent: :restrict_with_error
+
   validates :name, presence: true, uniqueness: true
   validates :world_data, presence: true
   validate :world_data_contract

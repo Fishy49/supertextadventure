@@ -1,7 +1,7 @@
 <h1 class="text-4xl pb-4 border-b border-dashed border-terminal-dim">Items</h1>
 
 <p class="text-2xl pt-6 pb-4">
-  Items are objects players can interact with - pick up, drop, use, examine, and equip. Items can also be weapons, containers, keys, healing potions, and more.
+  Items are objects players can interact with - pick up, drop, use, and examine. Items can also be weapons, containers, keys, healing potions, and more.
 </p>
 
 <h2 id="schema" class="doc-section text-3xl pt-6 pb-3 border-b border-terminal-dim">Schema</h2>
@@ -37,7 +37,7 @@
       <td><code>keywords</code></td>
       <td>array</td>
       <td><code>[]</code></td>
-      <td>Alternative names for fuzzy matching. Players can refer to the item by any keyword.</td>
+      <td>Other names for the item. See <a href="#fuzzy-matching" class="text-terminal-bright hover:underline">Matching Names</a>.</td>
     </tr>
     <tr>
       <td><code>takeable</code></td>
@@ -55,7 +55,7 @@
       <td><code>consumable</code></td>
       <td>boolean</td>
       <td><code>false</code></td>
-      <td>If <code>true</code>, the item is removed from inventory when used.</td>
+      <td>If <code>true</code>, a healing item is used up. In combat a healing item is used up unless this is <code>false</code>. Dice rolls have their own <code>consume_on</code>.</td>
     </tr>
   </tbody>
 </table>
@@ -148,7 +148,7 @@
 </p>
 
 <pre class="doc-code text-terminal-green mt-2"><span class="key">"on_use"</span>: {
-  <span class="key">"type"</span>: <span class="str">"unlock"</span>,        <span class="comment">// or "message", "heal", "script"</span>
+  <span class="key">"type"</span>: <span class="str">"unlock"</span>,        <span class="comment">// or "message", "heal"</span>
   <span class="key">"requires_target"</span>: <span class="bool">true</span>,  <span class="comment">// for "unlock": needs a target</span>
   <span class="key">"sets_flag"</span>: <span class="str">"flag_name"</span>,
   <span class="key">"success_msg"</span>: <span class="str">"You use the item successfully."</span>
@@ -161,7 +161,7 @@
   <tbody>
     <tr>
       <td><code>"unlock"</code></td>
-      <td>Sets a flag and shows a success message. Use with <code>requires_target</code> to require the player to specify what they're unlocking.</td>
+      <td>Sets a flag and shows a success message. Use with <code>requires_target</code> to make the player say what they are unlocking: it must be in the room, and be what the flag unlocks.</td>
     </tr>
     <tr>
       <td><code>"message"</code></td>
@@ -169,7 +169,7 @@
     </tr>
     <tr>
       <td><code>"heal"</code></td>
-      <td>Restores HP by <code>amount</code>. Item is consumed if <code>consumable: true</code>.</td>
+      <td>Restores HP by <code>amount</code> (5 if not given). Item is consumed if <code>consumable: true</code>.</td>
     </tr>
   </tbody>
 </table>
@@ -183,9 +183,9 @@
   <tbody>
     <tr><td><code>type</code></td><td>string</td><td>One of: <code>"unlock"</code>, <code>"message"</code>, <code>"heal"</code></td></tr>
     <tr><td><code>requires_target</code></td><td>boolean</td><td>For "unlock" - requires player to specify a target</td></tr>
-    <tr><td><code>sets_flag</code></td><td>string</td><td>Flag to set when used</td></tr>
-    <tr><td><code>success_msg</code></td><td>string</td><td>Message shown on successful use</td></tr>
-    <tr><td><code>text</code></td><td>string</td><td>Message shown (for "message" type)</td></tr>
+    <tr><td><code>sets_flag</code></td><td>string</td><td>Flag to set when used (for "unlock" type)</td></tr>
+    <tr><td><code>success_msg</code></td><td>string</td><td>Message shown on successful use (for "unlock" type)</td></tr>
+    <tr><td><code>text</code></td><td>string</td><td>Message shown (for "message" and "heal" types)</td></tr>
     <tr><td><code>amount</code></td><td>number</td><td>HP restored (for "heal" type)</td></tr>
   </tbody>
 </table>
@@ -208,7 +208,7 @@
 <h2 id="on-examine" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">on_examine</h2>
 
 <p class="text-xl pt-4 pb-3">
-  Special behavior when the item is examined. Can reveal exits or show custom text.
+  Examining the item can reveal a hidden exit in the current room.
 </p>
 
 <pre class="doc-code text-terminal-green mt-2"><span class="key">"suspicious_bookcase"</span>: {
@@ -227,7 +227,7 @@
   </thead>
   <tbody>
     <tr><td><code>reveals_exit</code></td><td>string</td><td>Direction of the exit to reveal in the current room.</td></tr>
-    <tr><td><code>text</code></td><td>string</td><td>Custom text shown instead of the normal description.</td></tr>
+    <tr><td><code>text</code></td><td>string</td><td>Shown instead of the description, the one time the exit is revealed.</td></tr>
   </tbody>
 </table>
 
@@ -254,7 +254,7 @@
 <h2 id="non-takeable" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">Non-Takeable Items</h2>
 
 <p class="text-xl pt-4 pb-3">
-  Some items are part of the environment and shouldn't be picked up. Set <code class="text-terminal-bright">takeable: false</code> and optionally provide a custom rejection message.
+  Some items are part of the environment and shouldn't be picked up. Set <code class="text-terminal-bright">takeable: false</code> and optionally provide a custom rejection message. Players can still <code>use</code> such an item where it stands, like a lever.
 </p>
 
 <pre class="doc-code text-terminal-green mt-2"><span class="key">"fountain"</span>: {
@@ -264,16 +264,16 @@
   <span class="key">"cant_take_msg"</span>: <span class="str">"The fountain is far too heavy to move."</span>
 }</pre>
 
-<h2 id="fuzzy-matching" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">Fuzzy Matching</h2>
+<h2 id="fuzzy-matching" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">Matching Names</h2>
 
 <p class="text-xl pt-4 pb-3">
-  The engine matches player input against items using this priority:
+  Players can name an item by its ID, its name, or a keyword. NPCs, creatures, exits, and dialogue topics are found the same way. The engine tries, in this order:
 </p>
 
 <ol class="text-xl list-decimal list-inside space-y-2 pt-2">
-  <li><strong>Exact ID match</strong> - e.g., <code>take rusty_sword</code> matches item ID <code>rusty_sword</code></li>
-  <li><strong>Keyword match</strong> - checks if any keyword contains the search term (or vice versa)</li>
-  <li><strong>Name match</strong> - checks if the item's <code>name</code> contains the search term</li>
+  <li><strong>The exact ID</strong> - <code>take rusty_sword</code> finds the item <code>rusty_sword</code></li>
+  <li><strong>The exact name or keyword</strong> - <code>take rusty sword</code></li>
+  <li><strong>Some words</strong> of the name, or words that share a keyword - <code>take sword</code></li>
 </ol>
 
-<p class="text-xl pt-3 text-terminal-dim">All matching is case-insensitive. Good keywords make your items easier to interact with.</p>
+<p class="text-xl pt-3 text-terminal-dim">Only whole words count: "key" finds the Rusty Key, "monkey" does not. Case is ignored.</p>

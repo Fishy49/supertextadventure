@@ -44,8 +44,8 @@
     <tr>
       <td><code>exits</code></td>
       <td>object</td>
-      <td><span class="badge badge-required">required</span></td>
-      <td>An object mapping direction names to destinations. Can be empty <code>{}</code>. See <a href="/docs/exits#simple" class="text-terminal-bright hover:underline">Exits</a>.</td>
+      <td><span class="badge badge-optional">optional</span></td>
+      <td>An object mapping direction names to destinations. See <a href="/docs/exits#simple" class="text-terminal-bright hover:underline">Exits</a>.</td>
     </tr>
     <tr>
       <td><code>items</code></td>
@@ -116,6 +116,8 @@
   <li>A list of visible items in the room</li>
   <li>A list of NPCs present</li>
   <li>A list of creatures present</li>
+  <li>The other players who are there</li>
+  <li>The messages of exits that were revealed or unlocked</li>
   <li>Available exits (hidden unrevealed exits are excluded)</li>
 </ol>
 
@@ -149,5 +151,5 @@
   <li>Include sensory details - what the player sees, hears, and smells</li>
   <li>Mention interactable objects in descriptions to hint at items and NPCs</li>
   <li>Keep room IDs short and descriptive: <code class="text-terminal-bright">dark_cave</code>, <code class="text-terminal-bright">throne_room</code></li>
-  <li>A room can have an empty exits object <code>{}</code> to create a dead end</li>
+  <li>A room can have no exits at all, but then nobody can walk out of it</li>
 </ul>

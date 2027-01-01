@@ -140,17 +140,17 @@ def convert(html, demote: false)
 
   # Border+rounded div wrapping a title div and a <p> body = highlighted callout.
   html.gsub!(
-    %r{<div[^>]*class="[^"]*border[^"]*rounded[^"]*"[^>]*>\s*<div[^>]*terminal-bright[^>]*>(.*?)</div>\s*<p[^>]*>(.*?)</p>\s*</div>}m
+    %r{<div[^>]*class="[^"]*border[^"]*rounded[^"]*"[^>]*>\s*<div[^>]*terminal-bright[^>]*>((?:(?!</div>).)*)</div>\s*<p[^>]*>(.*?)</p>\s*</div>}m
   ) { "**#{inline(Regexp.last_match(1))}** #{inline(Regexp.last_match(2))}\n\n" }
 
   # Border+rounded div wrapping two inner divs (title, body) = grid card.
   html.gsub!(
-    %r{<div[^>]*class="[^"]*border[^"]*rounded[^"]*"[^>]*>\s*<div[^>]*terminal-bright[^>]*>(.*?)</div>\s*<div[^>]*>(.*?)</div>\s*</div>}m
+    %r{<div[^>]*class="[^"]*border[^"]*rounded[^"]*"[^>]*>\s*<div[^>]*terminal-bright[^>]*>((?:(?!</div>).)*)</div>\s*<div[^>]*>(.*?)</div>\s*</div>}m
   ) { "- **#{inline(Regexp.last_match(1))}**: #{inline(Regexp.last_match(2))}\n" }
 
   # Border-left bullet: title div + <p> body inside a left-bordered div.
   html.gsub!(
-    %r{<div[^>]*border-l-2[^>]*>\s*<div[^>]*terminal-bright[^>]*>(.*?)</div>\s*<p[^>]*>(.*?)</p>\s*</div>}m
+    %r{<div[^>]*border-l-2[^>]*>\s*<div[^>]*terminal-bright[^>]*>((?:(?!</div>).)*)</div>\s*<p[^>]*>(.*?)</p>\s*</div>}m
   ) { "- **#{inline(Regexp.last_match(1))}**: #{inline(Regexp.last_match(2))}\n" }
 
   html.gsub!(/<p[^>]*>(.*?)<\/p>/m) { "#{inline(Regexp.last_match(1))}\n\n" }

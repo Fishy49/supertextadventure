@@ -1,7 +1,7 @@
 <h1 class="text-4xl pb-4 border-b border-dashed border-terminal-dim">Creatures</h1>
 
 <p class="text-2xl pt-6 pb-4">
-  Creatures are hostile entities that players can attack to initiate turn-based combat. They have health, attack power, and can drop loot when defeated.
+  Creatures are entities that players can fight in turn-based combat. They have health, attack power, and can drop loot when defeated.
 </p>
 
 <h2 id="schema" class="doc-section text-3xl pt-6 pb-3 border-b border-terminal-dim">Schema</h2>
@@ -46,13 +46,13 @@
       <td><code>keywords</code></td>
       <td>array</td>
       <td><code>[]</code></td>
-      <td>Alternative names for fuzzy matching.</td>
+      <td>Other names for the creature. See <a href="/docs/items#fuzzy-matching" class="text-terminal-bright hover:underline">Matching Names</a>.</td>
     </tr>
     <tr>
       <td><code>health</code></td>
       <td>number</td>
       <td><span class="badge badge-required">required</span></td>
-      <td>Maximum hit points. This is both starting and max HP.</td>
+      <td>Maximum hit points. This is both starting and max HP. All who fight the creature share it, and it stays wounded when a player flees.</td>
     </tr>
     <tr>
       <td><code>attack</code></td>
@@ -148,12 +148,12 @@
 <h2 id="hostile" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">Hostile Creatures</h2>
 
 <p class="text-xl pt-4 pb-3">
-  Set <code class="text-terminal-bright">"hostile": true</code> to let a creature auto-attack the player without waiting to be attacked first. After every player action in the same room, the engine checks whether the creature should initiate combat.
+  Set <code class="text-terminal-bright">"hostile": true</code> to let a creature auto-attack the player without waiting to be attacked first. After every player action in the same room, the engine checks whether the creature should initiate combat. <code>help</code> and typos do not count, and nobody attacks right after an escape or while the player has dice to roll.
 </p>
 
 <div class="text-xl space-y-3 pt-2">
   <p><span class="text-terminal-bright">1.</span> The player takes any action (<code>look</code>, <code>take</code>, <code>go</code>, <code>talk</code>, etc.)</p>
-  <p><span class="text-terminal-bright">2.</span> The engine checks each hostile creature in the current room</p>
+  <p><span class="text-terminal-bright">2.</span> The engine checks each hostile creature in the current room, and the first with a reason attacks</p>
   <p><span class="text-terminal-bright">3.</span> If the creature's <code>attack_condition</code> is met (or there is none), it initiates combat</p>
   <p><span class="text-terminal-bright">4.</span> The <code>aggro_text</code> is displayed, then initiative is rolled</p>
 </div>
@@ -168,10 +168,10 @@
 <h2 id="attack-conditions" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">Attack Conditions</h2>
 
 <p class="text-xl pt-4 pb-3">
-  An <code class="text-terminal-bright">attack_condition</code> controls <em>when</em> a hostile creature actually attacks. Without one, a hostile creature attacks on the very first player action in the room.
+  An <code class="text-terminal-bright">attack_condition</code> controls <em>when</em> a hostile creature actually attacks. Without one, a hostile creature attacks as soon as a player enters, or after the first command if the game starts in its room.
 </p>
 
-<pre class="doc-code text-terminal-green mt-2"><span class="comment">// Attack after the player has taken 3 actions in the room</span>
+<pre class="doc-code text-terminal-green mt-2"><span class="comment">// Attack after the player's third action in the room. Entering is the first</span>
 <span class="key">"attack_condition"</span>: { <span class="key">"moves"</span>: <span class="num">3</span> }
 
 <span class="comment">// Attack the second time the player enters the room</span>
@@ -188,7 +188,7 @@
     <tr>
       <td><code>moves</code></td>
       <td>number</td>
-      <td>Creature attacks after the player has taken at least this many actions in the current room. Lets the player look around and prepare first.</td>
+      <td>Creature attacks after the player has taken at least this many actions in the current room, over all visits. Entering counts as one. Lets the player look around and prepare first.</td>
     </tr>
     <tr>
       <td><code>room_entries</code></td>
@@ -204,7 +204,7 @@
 </table>
 
 <p class="text-xl pt-3 text-terminal-dim">
-  Only one condition type is evaluated per creature. If an unknown key is set, the creature defers attacking indefinitely.
+  A creature has exactly one condition. The validator refuses two, and refuses an unknown one.
 </p>
 
 <h2 id="combat-stats" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">Balancing Combat Stats</h2>
@@ -222,7 +222,7 @@ damage = [damage, <span class="num">1</span>].max  <span class="comment">// mini
 
 <div class="text-xl space-y-3 pt-6">
   <p><span class="text-terminal-bright">Player base attack:</span> 5 (hardcoded)</p>
-  <p><span class="text-terminal-bright">Player starting HP:</span> 10 (default)</p>
+  <p><span class="text-terminal-bright">Player starting HP:</span> 10, unless the game's settings say otherwise</p>
   <p><span class="text-terminal-bright">Variance:</span> -2 to +2 on each attack</p>
   <p><span class="text-terminal-bright">Minimum damage:</span> 1 (always deal at least 1 HP)</p>
 </div>
@@ -274,5 +274,5 @@ damage = [damage, <span class="num">1</span>].max  <span class="comment">// mini
 }</pre>
 
 <p class="text-xl pt-4 text-terminal-dim">
-  The player enters the room, has three turns to look around, grab items, or prepare, and on the fourth action the spider attacks.
+  Entering the room is the first action. The player then has two more to look around, grab items, or prepare, and the spider attacks right after the second.
 </p>

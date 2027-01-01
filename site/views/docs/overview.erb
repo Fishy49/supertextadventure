@@ -35,7 +35,8 @@
   <p><span class="text-terminal-bright">3.</span> Players type natural-language commands like <code class="text-terminal-bright">go north</code>, <code class="text-terminal-bright">take sword</code>, or <code class="text-terminal-bright">talk to wizard</code>.</p>
   <p><span class="text-terminal-bright">4.</span> The <strong>CommandParser</strong> translates input into structured commands (verb + target + modifier).</p>
   <p><span class="text-terminal-bright">5.</span> The <strong>Engine</strong> routes commands to the appropriate <strong>Handler</strong> (movement, items, combat, etc.).</p>
-  <p><span class="text-terminal-bright">6.</span> The handler processes the command, updates game state, and returns a text response.</p>
+  <p><span class="text-terminal-bright">6.</span> The handler applies the rules and returns a new state and a list of <strong>events</strong>: what happened, and who may know of it.</p>
+  <p><span class="text-terminal-bright">7.</span> The <strong>Narrator</strong> puts the events into words for each player. See <a href="/docs/flags-and-state#events" class="text-terminal-bright hover:underline">Events</a>.</p>
 </div>
 
 <h2 class="text-3xl pt-8 pb-3 border-b border-terminal-dim">Top-Level JSON Structure</h2>
@@ -50,6 +51,7 @@
     <span class="key">"starting_room"</span>: <span class="str">"tavern"</span>,
     <span class="key">"version"</span>: <span class="str">"1.0"</span>
   },
+  <span class="key">"goal"</span>:      { <span class="comment">/* optional: what wins the game */</span> },
   <span class="key">"rooms"</span>:     { <span class="comment">/* room definitions */</span> },
   <span class="key">"items"</span>:     { <span class="comment">/* item definitions */</span> },
   <span class="key">"npcs"</span>:      { <span class="comment">/* NPC definitions */</span> },
@@ -84,7 +86,7 @@
   <p><a href="/docs/creatures" class="text-terminal-bright hover:underline">> Creatures</a> - Enemies and their combat stats</p>
   <p><a href="/docs/combat" class="text-terminal-bright hover:underline">> Combat</a> - Turn-based combat mechanics</p>
   <p><a href="/docs/dice-rolls" class="text-terminal-bright hover:underline">> Dice Rolls</a> - D&D-style skill checks</p>
-  <p><a href="/docs/flags-and-state" class="text-terminal-bright hover:underline">> Flags & State</a> - Global flags and game state tracking</p>
+  <p><a href="/docs/flags-and-state" class="text-terminal-bright hover:underline">> Flags & State</a> - Global flags, game state, events, and the four calls</p>
   <p><a href="/docs/containers" class="text-terminal-bright hover:underline">> Containers</a> - Openable and lockable containers</p>
   <p><a href="/docs/commands" class="text-terminal-bright hover:underline">> Commands</a> - All player commands and synonyms</p>
   <p><a href="/docs/examples" class="text-terminal-bright hover:underline">> Full Example</a> - A complete game world JSON</p>

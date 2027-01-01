@@ -4,30 +4,38 @@
 
 ## What You Can Build
 
-**Explorable Worlds Rooms connected by exits with descriptions, hidden passages, locked doors, and directional navigation. Items & Inventory Pickupable items, containers with locks, weapons, healing potions, and items that interact with the world. NPCs & Quests Characters with branching dialogue trees, item trading, quest flags, gated conversations, and patrol movement. Combat & Dice Turn-based combat with initiative, attack/defend/flee, weapons, armor, D&D-style dice rolls, and hostile creatures that ambush the player. ## How It Works 1. You write a JSON file describing your world - rooms, items, NPCs, and creatures. 2. The engine loads your JSON as the `world_data`. 3. Players type natural-language commands like `go north`, `take sword`, or `talk to wizard`. 4. The **CommandParser** translates input into structured commands (verb + target + modifier). 5. The **Engine** routes commands to the appropriate **Handler** (movement, items, combat, etc.). 6. The handler processes the command, updates game state, and returns a text response. ## Top-Level JSON Structure Every game world is defined by a single JSON object with these top-level keys: 
-```
-// world_data.json
-{
-  "meta": {
-    "name": "My Adventure",
-    "description": "A short quest to retrieve the Crystal of Power.",
-    "starting_room": "tavern",
-    "version": "1.0"
-  },
-  "rooms":     { /* room definitions */ },
-  "items":     { /* item definitions */ },
-  "npcs":      { /* NPC definitions */ },
-  "creatures": { /* creature definitions */ }
-}
-```
+- **Explorable Worlds**: Rooms connected by exits with descriptions, hidden passages, locked doors, and directional navigation.
+- **Items & Inventory**: Pickupable items, containers with locks, weapons, healing potions, and items that interact with the world.
+- **NPCs & Quests**: Characters with branching dialogue trees, item trading, quest flags, gated conversations, and patrol movement.
+- **Combat & Dice**: Turn-based combat with initiative, attack/defend/flee, weapons, armor, D&D-style dice rolls, and hostile creatures that ambush the player.
 
- ## Validation Contract The engine checks every world against a machine-readable contract before a game starts, and the same files are published here so other tools can validate worlds exactly the same way: [> world.schema.json](/contract/world.schema.json) - JSON Schema for the document shape, with engine defaults recorded on the fields [> world.refs.json](/contract/world.refs.json) - every place an id is referenced and which collection it must exist in [> index.json](/contract/index.json) - a corpus of valid, invalid, and lint worlds; each invalid one lists the error codes a validator must produce, and each lint one lists the advisory warnings a linter should report** Error codes are stable: `schema.invalid`, `starting_room.missing`, `ref.missing`, `topic.missing`, `dice.outcomes`, `dice.consume_on`, and `attack_condition.invalid`. Unknown keys are allowed everywhere except `attack_condition`, and `meta.editor` is reserved for editor tooling and never validated. ## Quick Links [> World Builder](/builder/) - build and validate a world in your browser, no account needed; works offline [> World Structure](#) - Full top-level schema details [> Rooms](#) - Defining rooms, descriptions, and entry events [> Exits](#) - Simple and complex exits, locks, hidden passages [> Items](#) - All item types: weapons, consumables, keys, and more [> NPCs & Dialogue](#) - Characters, dialogue trees, and quests [> Creatures](#) - Enemies and their combat stats [> Combat](#) - Turn-based combat mechanics [> Dice Rolls](#) - D&D-style skill checks [> Flags & State](#) - Global flags and game state tracking [> Containers](#) - Openable and lockable containers [> Commands](#) - All player commands and synonyms [> Full Example](#) - A complete game world JSON
+## How It Works
+
+1. You write a JSON file describing your world - rooms, items, NPCs, and creatures.
+2. The engine loads your JSON as the `world_data`.
+3. Players type natural-language commands like `go north`, `take sword`, or `talk to wizard`.
+4. The **CommandParser** translates input into structured commands (verb + target + modifier).
+5. The **Engine** routes commands to the appropriate **Handler** (movement, items, combat, etc.).
+6. The handler applies the rules and returns a new state and a list of **events**: what happened, and who may know of it.
+7. The **Narrator** puts the events into words for each player. See [Events](#events).
+
+## Validation Contract
+
+The engine checks every world against a machine-readable contract before a game starts, and the same files are published here so other tools can validate worlds exactly the same way:
+
+[> world.schema.json](/contract/world.schema.json) - JSON Schema for the document shape, with engine defaults recorded on the fields
+
+[> world.refs.json](/contract/world.refs.json) - every place an id is referenced and which collection it must exist in
+
+[> index.json](/contract/index.json) - a corpus of valid, invalid, and lint worlds; each invalid one lists the error codes a validator must produce, and each lint one lists the advisory warnings a linter should report
+
+Error codes are stable: `schema.invalid`, `starting_room.missing`, `ref.missing`, `topic.missing`, `dice.outcomes`, `dice.consume_on`, `attack_condition.invalid`, and `container.placed_twice`. Unknown keys are allowed everywhere except `attack_condition`, and `meta.editor` is reserved for editor tooling and never validated.
 
 ---
 
 ## World Structure
 
-The world data is a single JSON object with five top-level keys. This is the root document that defines your entire game.
+The world data is a single JSON object with five top-level keys, and a sixth, `goal`, if the game can be won. This is the root document that defines your entire game.
 
 ```json
 {
@@ -36,6 +44,10 @@ The world data is a single JSON object with five top-level keys. This is the roo
     "description": "A short quest...", // Required - game description
     "starting_room": "room_id",   // Required - where the player begins
     "version": "1.0"              // Optional - version identifier
+  },
+  "goal": {
+    "flag": "crown_returned",      // Optional - what wins the game
+    "text": "The king is home."
   },
   "rooms": {
     "room_id": { /* room definition */ }
@@ -63,6 +75,17 @@ Controls game-wide configuration.
 | `starting_room` | string | **required** | The room ID where the player begins. Must match a key in `rooms`. |
 | `version` | string | optional | Version identifier for your game world. |
 | `author` | string | optional | Who wrote the world. Informational only. |
+
+### goal
+
+Optional. What wins the game: exactly one of `flag`, `room` and `item`. The first time it is reached, every player in the game is told. Play goes on, and a restart begins again. A world without a goal plays the same, but nothing can prove that it can be won. With a goal, `bin/world check` in the project's repository can: it plays the world in every way that matters, gives the shortest win, and lists where a player can get stuck for good.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `flag` | string | one of three | Won when this [flag](#flags) is set. |
+| `room` | string | one of three | Won when a living player is in this room. |
+| `item` | string | one of three | Won when a living player carries this item. |
+| `text` | string | optional | The ending, told to everyone. |
 
 ### rooms
 
@@ -166,7 +189,7 @@ Rooms are the core building blocks of your game world. Each room has a name, des
 |---|---|---|---|
 | `name` | string | **required** | Display name shown to the player as a heading when they enter or look. |
 | `description` | string | **required** | The text description shown when the player enters or looks at the room. |
-| `exits` | object | **required** | An object mapping direction names to destinations. Can be empty `{}`. See [Exits](#simple). |
+| `exits` | object | optional | An object mapping direction names to destinations. See [Exits](#simple). |
 | `items` | array | optional | Item IDs that start in this room. Defaults to `[]`. See [Placing Entities in Rooms](#room-state). |
 | `npcs` | array | optional | NPC IDs that start in this room. Defaults to `[]`. |
 | `creatures` | array | optional | Creature IDs that start in this room. Defaults to `[]`. |
@@ -198,7 +221,9 @@ When a player enters a room or uses the `look` command, the engine displays:
 4. A list of visible items in the room
 5. A list of NPCs present
 6. A list of creatures present
-7. Available exits (hidden unrevealed exits are excluded)
+7. The other players who are there
+8. The messages of exits that were revealed or unlocked
+9. Available exits (hidden unrevealed exits are excluded)
 
 ### Example
 
@@ -231,7 +256,7 @@ When a player enters a room or uses the `look` command, the engine displays:
 - Include sensory details - what the player sees, hears, and smells
 - Mention interactable objects in descriptions to hint at items and NPCs
 - Keep room IDs short and descriptive: `dark_cave`, `throne_room`
-- A room can have an empty exits object `{}` to create a dead end
+- A room can have no exits at all, but then nobody can walk out of it
 
 ---
 
@@ -279,8 +304,7 @@ For exits with conditions, locks, or special behavior, use an object instead of 
   "to": "throne_room",
   "keywords": ["door", "iron door", "heavy door"],
   "requires": "throne_key",
-  "locked_msg": "The iron door is locked. You need a key.",
-  "unlocked_msg": "The iron door stands open."
+  "locked_msg": "The iron door is locked. You need a key."
 }
 ```
 
@@ -293,7 +317,7 @@ For exits with conditions, locks, or special behavior, use an object instead of 
 | `requires` | string | optional | Item ID that must be in the player's inventory to pass. |
 | `requires_flag` | string | optional | A global flag that must be `true` for the exit to be usable. |
 | `locked_msg` | string | optional | Message shown when the player tries to use a locked exit. |
-| `unlocked_msg` | string | optional | Message shown when the exit is available/unlocked. |
+| `unlocked_msg` | string | optional | Shown with the room once the exit has been unlocked, by an item used on it or by a dice roll. |
 
 ### Interactive Unlocking
 
@@ -308,7 +332,8 @@ Exits can be unlocked by using a specific item on them. This gives you more cont
   "permanently_unlock": true,
   "consume_item": true,
   "sets_flag": "secret_chamber_unlocked",
-  "locked_msg": "An iron gate blocks the passage."
+  "locked_msg": "An iron gate blocks the passage.",
+  "unlocked_msg": "The iron gate stands open."
 }
 ```
 
@@ -316,9 +341,9 @@ Exits can be unlocked by using a specific item on them. This gives you more cont
 |---|---|---|---|
 | `use_item` | string | - | Item ID that can unlock this exit when used on it. |
 | `on_unlock` | string | - | Message displayed when the exit is unlocked with the item. |
-| `permanently_unlock` | boolean | `false` | If `true`, the exit stays unlocked permanently after first use. |
+| `permanently_unlock` | boolean | `false` | If `true`, the exit stays unlocked. If `false`, it opens for one passage and then locks again. |
 | `consume_item` | boolean | `false` | If `true`, the item is removed from inventory when used. |
-| `sets_flag` | string | - | Global flag set to `true` when the exit is unlocked or used. |
+| `sets_flag` | string | - | Global flag set to `true` when the exit is unlocked with the item. |
 
 Players unlock interactive exits with: `use skeleton_key on gate` or `use skeleton_key on east`
 
@@ -337,7 +362,7 @@ Hidden exits don't appear in the room's exit list until they are revealed. They 
 | Field | Type | Description |
 |---|---|---|
 | `hidden` | boolean | If `true`, this exit is not shown in exit listings until revealed. |
-| `reveal_msg` | string | Message shown when the exit is revealed. |
+| `reveal_msg` | string | Message shown when the exit is revealed, and with the room from then on. |
 
 #### Ways to Reveal Hidden Exits
 
@@ -364,7 +389,7 @@ Hidden exits don't appear in the room's exit list until they are revealed. They 
 }
 ```
 
- 3. Via flag Use `requires_flag` - when the flag is set, the exit auto-reveals.
+ 3. Via flag Give the hidden exit a `requires_flag`: it shows, and opens, once that flag is set.
 
 ### Exit Keywords
 
@@ -424,7 +449,7 @@ Keywords are case-insensitive and support multi-word phrases.
 
 ## Items
 
-Items are objects players can interact with - pick up, drop, use, examine, and equip. Items can also be weapons, containers, keys, healing potions, and more.
+Items are objects players can interact with - pick up, drop, use, and examine. Items can also be weapons, containers, keys, healing potions, and more.
 
 ```json
 "item_id": {
@@ -442,10 +467,10 @@ Items are objects players can interact with - pick up, drop, use, examine, and e
 |---|---|---|---|
 | `name` | string | **required** | Display name shown to the player. |
 | `description` | string | **required** | Text shown when the player examines the item. |
-| `keywords` | array | `[]` | Alternative names for fuzzy matching. Players can refer to the item by any keyword. |
+| `keywords` | array | `[]` | Other names for the item. See [Matching Names](#fuzzy-matching). |
 | `takeable` | boolean | `true` | Whether the player can pick up this item. |
 | `cant_take_msg` | string | - | Custom message when trying to take a non-takeable item. |
-| `consumable` | boolean | `false` | If `true`, the item is removed from inventory when used. |
+| `consumable` | boolean | `false` | If `true`, a healing item is used up. In combat a healing item is used up unless this is `false`. Dice rolls have their own `consume_on`. |
 
 ### Weapons & Armor
 
@@ -502,7 +527,7 @@ Defines what happens when a player uses the item outside of combat.
 
 ```json
 "on_use": {
-  "type": "unlock",        // or "message", "heal", "script"
+  "type": "unlock",        // or "message", "heal"
   "requires_target": true,  // for "unlock": needs a target
   "sets_flag": "flag_name",
   "success_msg": "You use the item successfully."
@@ -511,9 +536,9 @@ Defines what happens when a player uses the item outside of combat.
 
 | type | Behavior |
 |---|---|
-| `"unlock"` | Sets a flag and shows a success message. Use with `requires_target` to require the player to specify what they're unlocking. |
+| `"unlock"` | Sets a flag and shows a success message. Use with `requires_target` to make the player say what they are unlocking: it must be in the room, and be what the flag unlocks. |
 | `"message"` | Simply displays the `text` field to the player. |
-| `"heal"` | Restores HP by `amount`. Item is consumed if `consumable: true`. |
+| `"heal"` | Restores HP by `amount` (5 if not given). Item is consumed if `consumable: true`. |
 
 #### on_use Fields
 
@@ -521,9 +546,9 @@ Defines what happens when a player uses the item outside of combat.
 |---|---|---|
 | `type` | string | One of: `"unlock"`, `"message"`, `"heal"` |
 | `requires_target` | boolean | For "unlock" - requires player to specify a target |
-| `sets_flag` | string | Flag to set when used |
-| `success_msg` | string | Message shown on successful use |
-| `text` | string | Message shown (for "message" type) |
+| `sets_flag` | string | Flag to set when used (for "unlock" type) |
+| `success_msg` | string | Message shown on successful use (for "unlock" type) |
+| `text` | string | Message shown (for "message" and "heal" types) |
 | `amount` | number | HP restored (for "heal" type) |
 
 ### reveals_exit
@@ -543,7 +568,7 @@ Using the item reveals a hidden exit in the current room.
 
 ### on_examine
 
-Special behavior when the item is examined. Can reveal exits or show custom text.
+Examining the item can reveal a hidden exit in the current room.
 
 ```json
 "suspicious_bookcase": {
@@ -560,7 +585,7 @@ Special behavior when the item is examined. Can reveal exits or show custom text
 | Field | Type | Description |
 |---|---|---|
 | `reveals_exit` | string | Direction of the exit to reveal in the current room. |
-| `text` | string | Custom text shown instead of the normal description. |
+| `text` | string | Shown instead of the description, the one time the exit is revealed. |
 
 ### dice_roll
 
@@ -584,7 +609,7 @@ Items can trigger D&D-style dice rolls when used. See [Dice Rolls](#schema) for 
 
 ### Non-Takeable Items
 
-Some items are part of the environment and shouldn't be picked up. Set `takeable: false` and optionally provide a custom rejection message.
+Some items are part of the environment and shouldn't be picked up. Set `takeable: false` and optionally provide a custom rejection message. Players can still `use` such an item where it stands, like a lever.
 
 ```json
 "fountain": {
@@ -595,15 +620,15 @@ Some items are part of the environment and shouldn't be picked up. Set `takeable
 }
 ```
 
-### Fuzzy Matching
+### Matching Names
 
-The engine matches player input against items using this priority:
+Players can name an item by its ID, its name, or a keyword. NPCs, creatures, exits, and dialogue topics are found the same way. The engine tries, in this order:
 
-1. **Exact ID match** - e.g., `take rusty_sword` matches item ID `rusty_sword`
-2. **Keyword match** - checks if any keyword contains the search term (or vice versa)
-3. **Name match** - checks if the item's `name` contains the search term
+1. **The exact ID** - `take rusty_sword` finds the item `rusty_sword`
+2. **The exact name or keyword** - `take rusty sword`
+3. **Some words** of the name, or words that share a keyword - `take sword`
 
-All matching is case-insensitive. Good keywords make your items easier to interact with.
+Only whole words count: "key" finds the Rusty Key, "monkey" does not. Case is ignored.
 
 ---
 
@@ -631,7 +656,7 @@ NPCs are characters the player can talk to, give items to, and interact with. Th
 |---|---|---|---|
 | `name` | string | **required** | Display name shown to the player. |
 | `description` | string | **required** | Text shown when the player examines the NPC. |
-| `keywords` | array | optional | Alternative names for fuzzy matching. |
+| `keywords` | array | optional | Other names for the NPC. See [Matching Names](#fuzzy-matching). |
 | `dialogue` | object | optional | The NPC's dialogue tree. See below. |
 | `movement` | object | optional | Patrol or trigger-based movement. See [Movement](#movement). |
 
@@ -653,8 +678,8 @@ The dialogue object defines what the NPC says when talked to.
 | Field | Type | Description |
 |---|---|---|
 | `greeting` | string | Response when the player talks to the NPC without specifying a topic. |
-| `default` | string | Fallback response when a topic isn't recognized. Used if `greeting` is not set. |
-| `sets_flag` | string | Flag set when the player first greets this NPC. |
+| `default` | string | Said if there is no `greeting`, and for a locked topic without `locked_text`. A topic the NPC does not have is answered with *"[name] doesn't know anything about that."* |
+| `sets_flag` | string | Flag set when a player talks to this NPC without a topic. |
 | `topics` | object | Named conversation topics the player can ask about. |
 
 ### Dialogue Topics
@@ -699,13 +724,13 @@ Topics allow branching conversations. Players trigger them with `talk to wizard 
 ### Dialogue Flow
 
 1. Player says `talk to wizard` -> Shows `greeting` or `default`
-2. Player says `talk to wizard about quest` -> Engine matches "quest" against topic keywords
+2. Player says `talk to wizard about quest` -> Engine matches "quest" against the topics' IDs and keywords
 3. If the topic is gated by `requires_flag` or `requires_item`, checks those conditions
 4. If locked, shows `locked_text`. If unlocked, shows `text`
 5. If the topic has `leads_to`, those topics become accessible
 6. If the topic has `sets_flag`, that flag is set to `true`
 
-**Topic gating with leads_to:** Topics listed in `leads_to` are unlocked *only* when the parent topic has been discussed. This creates natural conversation progression where the player must first ask about a general topic before specific follow-ups become available.
+**Topic gating with leads_to:** Topics listed in `leads_to` are unlocked *only* when the parent topic has been discussed. This creates natural conversation progression where the player must first ask about a general topic before specific follow-ups become available. Topics that only lead to each other are never locked. A dice roll's `unlocks_dialogue` also unlocks a topic.
 
 ### Quest Mechanics (Item Trading)
 
@@ -733,15 +758,15 @@ Players give items with: `give iron_ore to blacksmith`
 
 ### Movement
 
-NPCs (and creatures) can move between rooms on their own. Movement ticks once per player action and fires `depart_msg` and `arrive_msg` when the entity enters or leaves the room the player is currently in.
+NPCs (and creatures) can move between rooms on their own. Movement ticks once per player action (`help` and typos do not count) and shows `depart_msg` and `arrive_msg` when the entity enters or leaves the room the player is currently in.
 
 There are two movement types: `patrol` for cyclic routes and `triggered` for one-shot moves tied to a game flag. The schema applies equally to entries in both `npcs` and `creatures`.
 
-**In combat:** A creature currently engaged in combat with the player will **not** move, even if its movement schedule says it should. Combat always wins.
+**In combat:** A creature that any player is fighting will **not** move, even if its movement schedule says it should. Combat always wins.
 
 #### Patrol Movement
 
-Patrol movement cycles an entity through a list of rooms, each with a duration (in turns). When the duration is up, the entity moves to the next step. The schedule loops forever.
+Patrol movement cycles an entity through a list of rooms, each with a duration (in turns). When the duration is up, the entity moves to the next step. The schedule loops forever. An entity that no room lists begins in the first step's room.
 
 ```json
 "movement": {
@@ -768,7 +793,7 @@ Patrol movement cycles an entity through a list of rooms, each with a duration (
 |---|---|---|
 | `room` | string | Room ID where the entity sits for this step. |
 | `duration` | number | Number of player turns the entity stays in this room before moving to the next step. |
-| `blocked_while_player_in` | array | Optional list of room IDs. If the player is currently in any of them, the transition to *this* step is deferred until the player leaves. Use this to prevent an NPC from awkwardly walking into the player's face. |
+| `blocked_while_player_in` | array | Optional list of room IDs. While any player is in one of them, the move to *this* step waits. Use this to prevent an NPC from awkwardly walking into the player's face. |
 
 #### Triggered Movement
 
@@ -833,7 +858,7 @@ Triggered movement is a one-shot: the entity moves to a destination room the fir
 
 ## Creatures
 
-Creatures are hostile entities that players can attack to initiate turn-based combat. They have health, attack power, and can drop loot when defeated.
+Creatures are entities that players can fight in turn-based combat. They have health, attack power, and can drop loot when defeated.
 
 ```json
 "creature_id": {
@@ -860,8 +885,8 @@ Creatures are hostile entities that players can attack to initiate turn-based co
 |---|---|---|---|
 | `name` | string | **required** | Display name shown to the player. |
 | `description` | string | **required** | Text shown when the player examines the creature. |
-| `keywords` | array | `[]` | Alternative names for fuzzy matching. |
-| `health` | number | **required** | Maximum hit points. This is both starting and max HP. |
+| `keywords` | array | `[]` | Other names for the creature. See [Matching Names](#fuzzy-matching). |
+| `health` | number | **required** | Maximum hit points. This is both starting and max HP. All who fight the creature share it, and it stays wounded when a player flees. |
 | `attack` | number | `5` | Base attack power. Actual damage = attack + rand(-2..2) - player defense. |
 | `defense` | number | `0` | Defense value subtracted from player's attack damage. |
 | `hostile` | boolean | `false` | If `true`, the creature can auto-attack the player. See [Hostile Creatures](#hostile). |
@@ -893,10 +918,10 @@ Creatures don't have dialogue trees like NPCs, but the player can still `talk to
 
 ### Hostile Creatures
 
-Set `"hostile": true` to let a creature auto-attack the player without waiting to be attacked first. After every player action in the same room, the engine checks whether the creature should initiate combat.
+Set `"hostile": true` to let a creature auto-attack the player without waiting to be attacked first. After every player action in the same room, the engine checks whether the creature should initiate combat. `help` and typos do not count, and nobody attacks right after an escape or while the player has dice to roll.
 
 1. The player takes any action (`look`, `take`, `go`, `talk`, etc.)
-2. The engine checks each hostile creature in the current room
+2. The engine checks each hostile creature in the current room, and the first with a reason attacks
 3. If the creature's `attack_condition` is met (or there is none), it initiates combat
 4. The `aggro_text` is displayed, then initiative is rolled
 
@@ -904,10 +929,10 @@ Set `"hostile": true` to let a creature auto-attack the player without waiting t
 
 ### Attack Conditions
 
-An `attack_condition` controls *when* a hostile creature actually attacks. Without one, a hostile creature attacks on the very first player action in the room.
+An `attack_condition` controls *when* a hostile creature actually attacks. Without one, a hostile creature attacks as soon as a player enters, or after the first command if the game starts in its room.
 
 ```
-// Attack after the player has taken 3 actions in the room
+// Attack after the player's third action in the room. Entering is the first
 "attack_condition": { "moves": 3 }
 
 // Attack the second time the player enters the room
@@ -919,11 +944,11 @@ An `attack_condition` controls *when* a hostile creature actually attacks. Witho
 
 | Condition | Type | Behavior |
 |---|---|---|
-| `moves` | number | Creature attacks after the player has taken at least this many actions in the current room. Lets the player look around and prepare first. |
+| `moves` | number | Creature attacks after the player has taken at least this many actions in the current room, over all visits. Entering counts as one. Lets the player look around and prepare first. |
 | `room_entries` | number | Creature attacks once the player has entered the room at least this many times. Useful for "first visit is safe" encounters. |
 | `on_talk` | boolean | Creature only attacks when the player `talk`s to it. Great for a creature that you can try to parley with, but that turns hostile when provoked. |
 
-Only one condition type is evaluated per creature. If an unknown key is set, the creature defers attacking indefinitely.
+A creature has exactly one condition. The validator refuses two, and refuses an unknown one.
 
 ### Balancing Combat Stats
 
@@ -941,7 +966,7 @@ damage = [damage, 1].max  // minimum 1 damage
 
 Player base attack: 5 (hardcoded)
 
-Player starting HP: 10 (default)
+Player starting HP: 10, unless the game's settings say otherwise
 
 Variance: -2 to +2 on each attack
 
@@ -988,23 +1013,22 @@ Loot items should be defined in your `items` object but don't need to be placed 
 }
 ```
 
-The player enters the room, has three turns to look around, grab items, or prepare, and on the fourth action the spider attacks.
+Entering the room is the first action. The player then has two more to look around, grab items, or prepare, and the spider attacks right after the second.
 
 ---
 
 ## Combat
 
-The combat system is turn-based with initiative rolls, attack/defend/flee actions, weapon bonuses, and healing items. Combat starts when a player attacks a creature.
+The combat system is turn-based with initiative rolls, attack/defend/flee actions, weapon bonuses, and healing items. Combat starts when a player attacks a creature, or when a [hostile creature](#hostile) attacks a player.
 
 ### Starting Combat
 
 Combat begins when the player types `attack [creature]`. The engine then:
 
 1. Finds the creature in the current room
-2. Initializes player health if not already set (default: 10 HP)
-3. Rolls initiative for both sides (1d20 each)
-4. Whoever rolls higher goes first
-5. If the creature wins initiative, it immediately attacks
+2. Rolls initiative for both sides (1d20 each)
+3. Whoever rolls higher goes first, and the player does on a tie
+4. If the creature wins initiative, it immediately attacks
 
 ### Combat Actions
 
@@ -1061,7 +1085,7 @@ Items with `combat_effect` can be used during combat. Currently only `"heal"` is
 // Using a health potion in combat:
 // 1. Player uses the item
 // 2. Health is restored (capped at max_health)
-// 3. Item is consumed if consumable: true
+// 3. Item is consumed unless consumable: false
 // 4. Creature counterattacks
 
 "health_potion": {
@@ -1080,7 +1104,7 @@ Using an item in combat costs your turn - the creature gets to attack afterward.
 
 Success rate: 50%
 
-On success: Combat ends, player stays in the room, creature remains
+On success: Combat ends, player stays in the room, creature remains and keeps its wounds
 
 On failure: Creature gets a free attack, combat continues
 
@@ -1096,13 +1120,15 @@ When a creature's HP reaches 0:
 4. The `sets_flag_on_defeat` flag is set (if specified)
 5. Combat ends
 
+Players who fight the same creature share its health, so another player can finish it.
+
 ### Player Death
 
 When the player's HP reaches 0:
 
 1. A game over message is displayed
-2. The game enters `pending_restart` mode
-3. The player is prompted to restart the game
+2. The player can only type `restart`, which starts the game over for everyone
+3. The other players can play on, and the host can heal the player back to life
 
 ### Combat Flow Diagram
 
@@ -1111,35 +1137,31 @@ Player types: "attack goblin"
          |
     [Initiative Roll]
     Player: 1d20    Creature: 1d20
-         |
-    Higher goes first
-         |
-    +-----------+
-    | COMBAT    |
-    | ROUND     |
-    +-----------+
+    If the creature rolls higher, it attacks first
          |
     Player chooses action:
-    |             |           |            |
-  ATTACK       DEFEND       FLEE       USE ITEM
-    |             |           |            |
-  Deal dmg    +3 defense   50/50       Heal/effect
-    |             |         /    \          |
-    |             |     Escape  Fail       |
-    |             |       |      |         |
-    +------+------+       |   Free atk    |
-           |              |      |         |
-    Creature attacks      End    |         |
-           |              combat |         |
-    Check player HP        +-----+---------+
-           |                     |
-    Dead? --YES--> Game Over + Restart
-           |
-    Check creature HP
-           |
-    Dead? --YES--> Victory + Loot
-           |
-    Next round...
+    |             |             |            |
+  ATTACK       DEFEND         FLEE       USE ITEM
+    |             |             |            |
+  Deal dmg    +3 defense      50/50        Heal
+    |             |          /     \         |
+  Creature        |     Escape     Fail      |
+  at 0 HP?        |        |         |       |
+    |    \        |       End        |       |
+   No    Yes      |                  |       |
+    |     |       |                  |       |
+    |   Victory   |                  |       |
+    |   + Loot    |                  |       |
+    |             |                  |       |
+    +-------------+---------+--------+-------+
+                            |
+                    Creature attacks
+                            |
+                    Player at 0 HP?
+                     |           |
+                    Yes          No
+                     |           |
+                 Game Over   Next round...
 ```
 
 ---
@@ -1177,10 +1199,10 @@ The dice roll system adds D&D-style skill checks to items. When a player uses an
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `dc` | number | **required** | Difficulty class (1-20). The roll must meet or exceed this number to succeed. |
+| `dc` | number | **required** | Difficulty class, 1 or more. The roll must meet or exceed this number to succeed. |
 | `dice` | string | `"1d20"` | Dice notation. Standard format: `NdS` (N dice with S sides). |
 | `attempt_message` | string | - | Message shown when the roll is initiated, before the player types ROLL. |
-| `completed_message` | string | - | Message shown if the player tries to use the item after a successful roll. |
+| `completed_message` | string | - | Shown instead of a new roll once the roll has been won. Needs `on_success.sets_flag`: that flag is how the engine knows. Without it the player can roll again. |
 | `consume_on` | string | - | When to consume the item. One of: `"failure"`, `"success"`, `"any"`. |
 | `on_success` | object | **required** | Outcome when the roll meets or exceeds the DC. |
 | `on_failure` | object | **required** | Outcome when the roll is below the DC. |
@@ -1193,8 +1215,8 @@ Both `on_success` and `on_failure` support the same set of directives:
 |---|---|---|
 | `message` | string | Text displayed to the player describing the outcome. |
 | `sets_flag` | string | Global flag set to `true`. |
-| `unlocks_dialogue` | object | Unlocks a dialogue topic. Contains `topic` (string). |
-| `unlocks_exit` | object | Unlocks an exit. Contains `direction` (string) and optional `room` (string, defaults to current room). |
+| `unlocks_dialogue` | object | Unlocks a dialogue topic, for every NPC that has it. Contains `topic` (string). |
+| `unlocks_exit` | object | Unlocks an exit for good. It does not show a `hidden` exit: for that, give the exit a `requires_flag` that this outcome sets. Contains `direction` (string) and optional `room` (string, defaults to current room). |
 
 ### consume_on
 
@@ -1202,7 +1224,7 @@ Controls when the item is removed from inventory after the roll:
 
 | Value | Behavior |
 |---|---|
-| `"failure"` | Item is consumed only on a failed roll. Lets the player retry on success. |
+| `"failure"` | Item is consumed only on a failed roll. The player keeps it after a success. |
 | `"success"` | Item is consumed only on a successful roll. |
 | `"any"` | Item is always consumed regardless of outcome. |
 | *(omitted)* | Item is never consumed by the roll. |
@@ -1213,7 +1235,7 @@ Controls when the item is removed from inventory after the roll:
 
 1. Player types `use lockpick`
 2. Engine shows the `attempt_message` and prompts: *"Type ROLL to roll the dice."*
-3. A `pending_roll` is set on the player state, blocking all other commands
+3. A `pending_roll` is set on the player state, blocking every other command
 4. Player types `roll`
 5. Engine rolls the dice (e.g., 1d20), compares to DC
 6. Executes the appropriate outcome (on_success or on_failure)
@@ -1247,7 +1269,7 @@ Controls when the item is removed from inventory after the roll:
     "completed_message": "You've already deciphered this scroll.",
     "consume_on": "any",
     "on_success": {
-      "message": "The runes glow and you understand their meaning! A hidden path is revealed.",
+      "message": "The runes glow and you understand their meaning! The sealed door to the north grinds open.",
       "sets_flag": "scroll_deciphered",
       "unlocks_exit": {
         "direction": "north"
@@ -1285,9 +1307,9 @@ Flags are named booleans stored in a global `global_flags` object. They're the g
 
 | Source | Field | When |
 |---|---|---|
-| Exit | `sets_flag` | When the exit is unlocked or used |
-| Item (on_use) | `on_use.sets_flag` | When the item is used |
-| NPC (dialogue) | `dialogue.sets_flag` | When the player first greets the NPC |
+| Exit | `sets_flag` | When the exit is unlocked with its item |
+| Item (on_use) | `on_use.sets_flag` | When the item is used (type "unlock" only) |
+| NPC (dialogue) | `dialogue.sets_flag` | When a player talks to the NPC without a topic |
 | NPC (topic) | `topics.*.sets_flag` | When a dialogue topic is discussed |
 | NPC (quest) | `sets_flag` | When the NPC accepts an item |
 | Creature | `sets_flag_on_defeat` | When the creature is defeated |
@@ -1300,97 +1322,170 @@ Flags are named booleans stored in a global `global_flags` object. They're the g
 | Exit | `requires_flag` | Exit is blocked until the flag is true |
 | Dialogue topic | `requires_flag` | Topic is locked until the flag is true |
 | Container | `unlock_flag` | Container stays locked until the flag is true |
+| [Goal](#goal) | `goal.flag` | The game is won when the flag is true |
 
 ### Game State Structure
 
-The full game state maintained by the engine:
+A whole game is one JSON document. The same state and the same command always give the same result, dice included:
 
 ```json
 {
-  "world_snapshot": { /* full copy of world_data at game start */ },
-  "player_states":   { /* per-player state, keyed by user ID */ },
-  "room_states":     { /* per-room state tracking contents */ },
-  "global_flags":    { /* named boolean flags */ },
-  "container_states": { /* open/closed state and contents */ },
-  "pending_restart": false
+  "world_snapshot": {},        // the world as it was when the game began
+  "seed": 8123377,             // what the next dice roll comes from
+  "starting_hp": 10,
+  "turn_count": 12,
+  "player_states": {},         // by player ID, see below
+  "creature_health": { "goblin": 4 },
+  "room_states": {},           // by room ID, see below
+  "container_states": { "chest": { "open": true, "contents": ["ring"] } },
+  "global_flags": { "gate_opened": true },
+  "unlocked_exits": { "hall_north": true, "vault_east": "once" },
+  "revealed_exits": { "library_west": true },
+  "npc_movement": {},          // how far each patrol is
+  "won": true                  // only once the goal is reached
 }
 ```
 
 ### Player State
 
-Each player has their own state tracked by user ID:
+Each player has their own state, by player ID:
 
 ```json
 {
+  "name": "Ada",
   "current_room": "tavern",
   "inventory": ["rusty_sword", "health_potion"],
-  "health": 10,
+  "health": 7,
   "max_health": 10,
   "visited_rooms": ["tavern", "town_square"],
+  "room_entries": { "town_square": 1 },
+  "room_actions": { "tavern": 2, "town_square": 3 },
 
-  // Set when a dice roll is pending
-  "pending_roll": {
-    "dc": 12,
-    "dice": "1d20",
-    "on_success": { /* ... */ },
-    "on_failure": { /* ... */ },
-    "source_item": "lockpick"
-  },
+  // Only during a fight
+  "fighting": "goblin",
 
-  // Set when in combat
-  "combat": {
-    "active": true,
-    "creature_id": "goblin",
-    "creature_health": 12,
-    "creature_max_health": 15,
-    "round_number": 3,
-    "defending": false,
-    "turn_order": "player"
-  }
+  // Only while a dice roll is pending
+  "pending_roll": { "dc": 12, "dice": "1d20", "source_item": "lockpick" },
+
+  // Only after RESTART, until the player answers
+  "confirming_restart": true
 }
 ```
 
 | Field | Description |
 |---|---|
-| `current_room` | ID of the room the player is currently in. |
-| `inventory` | Array of item IDs the player is carrying. |
-| `health` | Current hit points. Initialized on first combat. |
-| `max_health` | Maximum hit points. Default: 10. |
-| `visited_rooms` | Tracks rooms visited for `on_enter` first-visit events. |
-| `pending_roll` | Active dice roll awaiting the player to type ROLL. |
-| `combat` | Active combat state. See [Combat](#actions). |
+| `current_room` | ID of the room the player is in. |
+| `inventory` | IDs of the items the player carries. |
+| `health` | Current hit points. At 0 the player is dead. |
+| `max_health` | Maximum hit points: 10, unless the game's settings say otherwise. |
+| `visited_rooms` | Which rooms have shown their `on_enter` text. |
+| `room_entries`, `room_actions` | Counted for the [attack conditions](#attack-conditions) of creatures. |
+| `fighting` | ID of the creature the player fights. See [Combat](#actions). |
+| `pending_roll` | The [dice roll](#flow) that waits for the player to type ROLL. |
 
 ### Room State
 
-Each room tracks what's currently in it. It starts as a copy of the room's `items`, `npcs`, and `creatures` arrays from the [world definition](#room-state), then changes as players take items, creatures are defeated, etc.
+Each room tracks what is in it now. It starts as a copy of the room's `items`, `npcs`, and `creatures` arrays from the [world definition](#room-state), then changes as players take items, creatures are defeated, and patrols move.
 
 ```json
 {
   "items": ["rusty_sword", "torch"],
   "npcs": ["bartender"],
-  "creatures": ["rat"],
-  "modified": false
+  "creatures": ["rat"]
 }
 ```
 
 ### Exit & Container State
 
-The engine also tracks persistent exit and container states:
+- **Revealed exits**: Hidden exits that have been discovered. They stay revealed.
+- **Unlocked exits**: Exits that an item or a dice roll has unlocked: `true` for good, or `"once"` for one passage, without `permanently_unlock`.
+- **Container states**: Which containers are open, and what is in them now.
 
-- **Revealed exits**: Hidden exits that have been discovered. Once revealed, they stay revealed.
-- **Unlocked exits**: Exits with `permanently_unlock: true` that have been unlocked. They stay unlocked.
-- **Container states**: Tracks which containers are open/closed and their current contents.
+### Events
+
+A command changes the state and gives a list of events: what happened, as plain data. Each event lists the IDs of the players who may know of it, or says `"everyone"`:
+
+```json
+{
+  "type": "took",
+  "seen_by": ["1", "2"],
+  "player": { "id": "1", "name": "Ada" },
+  "items": [{ "id": "rusty_sword", "name": "Rusty Sword" }]
+}
+```
+
+| Seen by | Events |
+|---|---|
+| Everyone in the room | `took`, `dropped`, `put`, `opened`, `closed`, `used`, `gave`, `exit_shown`, `left`, `arrived`, `npc_left`, `npc_arrived`, `provoked`, `engaged`, `struck`, `guarded`, `hurt`, `slain`, `fled`, `died`, `vanished`, `appeared`, `received` |
+| Only the player who acted | `refused`, `help`, `saved`, `restart_asked`, `restart_cancelled`, `inventory`, `looked`, `examined`, `said`, `nodded`, `shrugged`, `grunted`, `attempted`, `outcome`, `already_done`, `fight_over` |
+| Everyone in the game | `started`, `rolled`, `health_changed`, `won`, `narrated` |
+| Nobody | `flag_set` |
+
+The Narrator turns events into words: *"You take the Rusty Sword."* for one player, *"Ada takes the Rusty Sword."* for the others. Where your world has its own text, such as `on_open_message`, the player who acted reads that.
+
+### The View
+
+The view is everything one player can see and do now, and nothing else. It never tells what is in a closed container, where a hidden exit is, or what another player carries.
+
+```json
+{
+  "status": "free",            // or "fighting", "rolling", "dead", "confirming"
+  "health": 10,
+  "max_health": 10,
+  "room": {
+    "id": "tavern",
+    "name": "The Tavern",
+    "description": "A dimly lit tavern.",
+    "items": [{ "id": "torch", "name": "Torch" }],
+    "npcs": [{ "id": "bartender", "name": "Bartender" }],
+    "creatures": [],
+    "players": [{ "id": "2", "name": "Ben" }],
+    "exits": [{ "direction": "north" }]
+  },
+  "inventory": [{ "id": "map", "name": "Map", "description": "An old map." }],
+  "actions": {                 // what may be typed now, and about what
+    "look": [], "inventory": [], "restart": [],
+    "go": ["north"],
+    "examine": ["torch", "map", "bartender"],
+    "take": ["torch"],
+    "drop": ["map"],
+    "use": ["map"],
+    "give": ["map"],
+    "talk": ["bartender"]
+  }
+}
+```
+
+During a fight there is also `fighting`: the creature, with its `health` in percent. Once the goal is reached, `won` is `true`.
+
+### The Four Calls
+
+Everything a program needs to play, host, or check a world is in four calls. Each answers in JSON. They run from a shell in the project's repository:
+
+| Call | Answer |
+|---|---|
+| `bin/world view FILE` | The view of one player. |
+| `bin/world act FILE "take torch"` | Plays one command: the events this player may know of, and their new view. |
+| `bin/world propose FILE '{"do": "say", "text": "Thunder rolls."}'` | A game master's change from outside the game: the events, or a `refused` event with the reason. Nothing changes if it does not fit the world, or if the goal could no longer be reached. |
+| `bin/world check FILE --json` | Problems in the world, and whether it can be won: the shortest win, and where a player can get stuck. See [goal](#goal). |
+
+With `--save GAME` the first three keep the game in a file from one call to the next, and `--player ID` says who plays. `propose` knows these changes:
+
+| Change | Example |
+|---|---|
+| Heal or hurt a player | `{"do": "heal", "player": "1", "amount": 5}` |
+| Move an item | `{"do": "move", "item": "torch", "room": "cellar"}` or `"player": "1"` |
+| Move an NPC or creature | `{"do": "move", "npc": "bartender", "room": "cellar"}` |
+| Set a flag | `{"do": "set_flag", "flag": "gate_opened", "value": true}` |
+| Tell everyone something | `{"do": "say", "text": "Thunder rolls."}` |
 
 ### Restart
 
-When a player types `restart` (or dies), the engine enters `pending_restart` mode and prompts for confirmation. On `YES`:
+When a player types `restart`, the engine asks that player to confirm. On `YES` the game starts over for everyone:
 
-- All player state is reset
-- All room state is reset
-- All flags are cleared
-- All container states are reset
-- The world is re-snapshotted from the original data
-- The player starts back in `meta.starting_room`
+- Players, rooms, containers, exits, creatures, and flags are as at the start
+- Every player is back in `meta.starting_room`
+- The world is the newest version, so your later changes to it are in
 
 ---
 
@@ -1446,6 +1541,7 @@ Every container begins the game closed: the player has to `open` it before its c
 | `close [container]` | Closes the container. |
 | `examine [container]` | Shows open/closed description and lists contents if open. |
 | `take [item] from [container]` | Takes an item from an open container. |
+| `put [item] in [container]` | Puts a carried item into an open container. |
 
 ### Unlocking Containers
 
@@ -1458,7 +1554,7 @@ If both `unlock_item` and `unlock_flag` are set, having *either* one satisfied w
 
 ### Nested Containers
 
-Containers can hold other containers, creating nested structures. The engine supports recursive searching through open containers.
+Containers can hold other containers, creating nested structures. The engine looks through all open containers, however deep. A container can be in one place only: the validator refuses a world that places it twice.
 
 ```
 // A chest containing a box containing a ring
@@ -1483,7 +1579,7 @@ When a player examines a container, they see:
 
 - **Closed:** The `closed_description` (or default description)
 - **Open with items:** The `open_description` + a list of contents
-- **Open and empty:** The `empty_message` (or a default "It's empty.")
+- **Open and empty:** The `open_description` + the `empty_message` (or a default "It's empty.")
 
 ### Full Example
 
@@ -1535,7 +1631,7 @@ Articles (`the`, `a`, `an`) and prepositions (`to`, `at`, `on`, `with`, `from`, 
 |---|---|---|
 | `go` | go, move, walk, travel, head | `go north`, `walk east`, `n` |
 | `enter` | enter | `enter cave` |
-| `leave` | leave, exit | `leave`, `exit` |
+| `leave` | leave, exit | `leave north`, `exit gate` |
 | `climb` | climb, scale | `climb up`, `scale wall` |
 
 Bare directions also work as movement commands: typing `north` or just `n` is the same as `go north`.
@@ -1557,14 +1653,14 @@ Bare directions also work as movement commands: typing `north` or just `n` is th
 |---|---|---|
 | `look` | look, l | `look` - describes the current room |
 | `examine` | examine, inspect, x, check, read | `examine sword`, `x note`, `read sign` |
-| `inventory` | inventory, inv, i | `i` - lists items you're carrying |
+| `inventory` | inventory, inv, i | `i` - points to the sidebar, which shows what you carry |
 
 ### Item Interaction
 
 | Command | Synonyms | Usage |
 |---|---|---|
-| `take` | take, get, grab, pickup, pick | `take sword`, `grab key`, `get potion` |
-| `drop` | drop, discard | `drop sword` |
+| `take` | take, get, grab, pickup, pick | `take sword`, `pick up key`, `get ring from box`, `take all` |
+| `drop` | drop, discard, put down | `drop sword`, `put down sword` |
 | `use` | use, activate, employ, apply | `use key`, `use key on door` |
 
 ### Containers
@@ -1572,7 +1668,8 @@ Bare directions also work as movement commands: typing `north` or just `n` is th
 | Command | Synonyms | Usage |
 |---|---|---|
 | `open` | open, unlock | `open chest`, `unlock cabinet` |
-| `close` | close, shut | `close chest`, `shut door` |
+| `close` | close, shut | `close chest`, `shut cabinet` |
+| `put` | put, place, insert | `put ring in box` |
 
 ### Social Interaction
 
@@ -1595,15 +1692,18 @@ Bare directions also work as movement commands: typing `north` or just `n` is th
 |---|---|---|
 | `roll` | roll | `roll` - when prompted by a dice check |
 | `help` | help, h, ? | `help` - shows available commands in-game |
-| `restart` | restart, reset | `restart` - restart the game (with confirmation) |
+| `restart` | restart, reset | `restart` - restart the game for everyone (with confirmation) |
+| `save` | save, quit, q | `save` - a reminder that every command is saved already |
 
 ### Command Routing
 
 Commands are routed to handlers with these priority rules:
 
-- **1. Pending Roll (highest priority)**: If a dice roll is pending, **only** the `roll` command is accepted. Everything else is rejected.
-- **2. Active Combat**: If in combat, only combat commands are accepted: `attack`, `defend`, `flee`, `use`, `inventory`, `examine`, `look`.
-- **3. Normal Routing**: Commands route to their appropriate handler based on verb.
+- **1. Restart Question (highest priority)**: After `restart`, only `yes` or `no` is accepted from that player.
+- **2. Death**: A dead player can only `restart`.
+- **3. Pending Roll**: If a dice roll is pending, **only** the `roll` command is accepted. Everything else is rejected.
+- **4. Active Combat**: If in combat, only combat commands are accepted: `attack`, `defend`, `flee`, `use`, `inventory`, `examine`, `look`.
+- **5. Normal Routing**: Commands route to their appropriate handler based on verb.
 
 ### Handler Map
 
@@ -1612,21 +1712,21 @@ Commands are routed to handlers with these priority rules:
 | MovementHandler | go, enter, leave, climb |
 | ExamineHandler | look, examine, inventory |
 | ItemHandler | take, drop, use |
-| ContainerHandler | open, close |
-| InteractHandler | talk, give, attack (to start combat) |
-| CombatHandler | attack, defend, flee, use (during combat) |
+| ContainerHandler | open, close, put |
+| InteractHandler | talk, give |
+| CombatHandler | attack, and every command during combat |
 | RollHandler | roll |
-| RestartHandler | restart |
+| Turn | help, save, restart |
 
 ---
 
 ## Full Example
 
-A complete game world JSON demonstrating rooms, items, NPCs, creatures, exits, containers, dice rolls, and quest flags working together.
+A complete game world JSON demonstrating rooms, items, NPCs, creatures, exits, containers, quest flags, and a goal working together.
 
 ### Game Overview
 
-This example creates a small adventure where the player starts in a tavern, talks to a wizard to receive a quest, explores a forest, fights a spider, uses a lockpick to open a locked gate, and retrieves a crystal from a cave.
+This example creates a small adventure where the player starts in a tavern, talks to a wizard to receive a quest, explores a forest, fights a spider, uses a rusty key to open a locked gate, and retrieves a crystal from a cave.
 
 ### Complete JSON
 
@@ -1637,6 +1737,11 @@ This example creates a small adventure where the player starts in a tavern, talk
     "description": "Retrieve the Crystal of Power from the forest cave and return it to the wizard.",
     "starting_room": "tavern",
     "version": "1.0"
+  },
+
+  "goal": {
+    "flag": "quest_complete",
+    "text": "The Crystal of Power is safe with the wizard. Your quest is done."
   },
 
   "rooms": {
@@ -1751,12 +1856,9 @@ This example creates a small adventure where the player starts in a tavern, talk
     },
     "old_map": {
       "name": "Faded Map",
-      "description": "A map showing the forest paths. There's an X marked at a cave.",
+      "description": "A map showing the forest paths. There's an X marked at a cave, behind an iron gate.",
       "keywords": ["map"],
-      "takeable": false,
-      "on_examine": {
-        "text": "Studying the map carefully, you notice a hidden trail marked with small runes."
-      }
+      "takeable": false
     }
   },
 
@@ -1772,7 +1874,7 @@ This example creates a small adventure where the player starts in a tavern, talk
         "topics": {
           "quest": {
             "keywords": ["quest", "mission", "adventure"],
-            "text": "Deep in the forest lies a Crystal of Power. Retrieve it and bring it to me. Take this key - you'll need it for the gate. And take the sword by the bar, you'll need it too.",
+            "text": "Deep in the forest lies a Crystal of Power. Retrieve it and bring it to me. The gate on the way is locked, but its key lies at the forest's edge. And take the sword by the bar, you'll need it too.",
             "sets_flag": "quest_started",
             "leads_to": ["crystal", "danger"]
           },
@@ -1865,4 +1967,4 @@ A player might complete this game like this:
 | `quest_started` | Asking about quest | Unlocking dialogue topics (crystal, danger) |
 | `spider_defeated` | Defeating the spider | Tracking combat completion |
 | `gate_opened` | Using key on gate | Tracking exit unlock |
-| `quest_complete` | Giving crystal to wizard | Game completion state |
+| `quest_complete` | Giving crystal to wizard | The goal: the game is won |

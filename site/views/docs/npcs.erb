@@ -41,7 +41,7 @@
       <td><code>keywords</code></td>
       <td>array</td>
       <td><span class="badge badge-optional">optional</span></td>
-      <td>Alternative names for fuzzy matching.</td>
+      <td>Other names for the NPC. See <a href="/docs/items#fuzzy-matching" class="text-terminal-bright hover:underline">Matching Names</a>.</td>
     </tr>
     <tr>
       <td><code>dialogue</code></td>
@@ -86,12 +86,12 @@
     <tr>
       <td><code>default</code></td>
       <td>string</td>
-      <td>Fallback response when a topic isn't recognized. Used if <code>greeting</code> is not set.</td>
+      <td>Said if there is no <code>greeting</code>, and for a locked topic without <code>locked_text</code>. A topic the NPC does not have is answered with <em>"[name] doesn't know anything about that."</em></td>
     </tr>
     <tr>
       <td><code>sets_flag</code></td>
       <td>string</td>
-      <td>Flag set when the player first greets this NPC.</td>
+      <td>Flag set when a player talks to this NPC without a topic.</td>
     </tr>
     <tr>
       <td><code>topics</code></td>
@@ -177,7 +177,7 @@
 
 <div class="text-xl space-y-3 pt-4">
   <p><span class="text-terminal-bright">1.</span> Player says <code class="text-terminal-bright">talk to wizard</code> &rarr; Shows <code>greeting</code> or <code>default</code></p>
-  <p><span class="text-terminal-bright">2.</span> Player says <code class="text-terminal-bright">talk to wizard about quest</code> &rarr; Engine matches "quest" against topic keywords</p>
+  <p><span class="text-terminal-bright">2.</span> Player says <code class="text-terminal-bright">talk to wizard about quest</code> &rarr; Engine matches "quest" against the topics' IDs and keywords</p>
   <p><span class="text-terminal-bright">3.</span> If the topic is gated by <code>requires_flag</code> or <code>requires_item</code>, checks those conditions</p>
   <p><span class="text-terminal-bright">4.</span> If locked, shows <code>locked_text</code>. If unlocked, shows <code>text</code></p>
   <p><span class="text-terminal-bright">5.</span> If the topic has <code>leads_to</code>, those topics become accessible</p>
@@ -187,7 +187,7 @@
 <div class="border border-terminal-dim rounded p-4 mt-4">
   <div class="text-xl text-terminal-bright">Topic gating with leads_to:</div>
   <p class="text-xl pt-2 text-terminal-dim">
-    Topics listed in <code>leads_to</code> are unlocked <em>only</em> when the parent topic has been discussed. This creates natural conversation progression where the player must first ask about a general topic before specific follow-ups become available.
+    Topics listed in <code>leads_to</code> are unlocked <em>only</em> when the parent topic has been discussed. This creates natural conversation progression where the player must first ask about a general topic before specific follow-ups become available. Topics that only lead to each other are never locked. A dice roll's <code>unlocks_dialogue</code> also unlocks a topic.
   </p>
 </div>
 
@@ -241,7 +241,7 @@
 <h2 id="movement" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">Movement</h2>
 
 <p class="text-xl pt-4 pb-3">
-  NPCs (and creatures) can move between rooms on their own. Movement ticks once per player action and fires <code>depart_msg</code> and <code>arrive_msg</code> when the entity enters or leaves the room the player is currently in.
+  NPCs (and creatures) can move between rooms on their own. Movement ticks once per player action (<code>help</code> and typos do not count) and shows <code>depart_msg</code> and <code>arrive_msg</code> when the entity enters or leaves the room the player is currently in.
 </p>
 
 <p class="text-xl pb-3">
@@ -251,14 +251,14 @@
 <div class="border border-terminal-dim rounded p-4 mt-4">
   <div class="text-xl text-terminal-bright">In combat:</div>
   <p class="text-xl pt-2 text-terminal-dim">
-    A creature currently engaged in combat with the player will <strong>not</strong> move, even if its movement schedule says it should. Combat always wins.
+    A creature that any player is fighting will <strong>not</strong> move, even if its movement schedule says it should. Combat always wins.
   </p>
 </div>
 
 <h3 id="patrol" class="text-2xl pt-6 pb-2 text-terminal-bright">Patrol Movement</h3>
 
 <p class="text-xl pt-2 pb-3">
-  Patrol movement cycles an entity through a list of rooms, each with a duration (in turns). When the duration is up, the entity moves to the next step. The schedule loops forever.
+  Patrol movement cycles an entity through a list of rooms, each with a duration (in turns). When the duration is up, the entity moves to the next step. The schedule loops forever. An entity that no room lists begins in the first step's room.
 </p>
 
 <pre class="doc-code text-terminal-green mt-2"><span class="key">"movement"</span>: {

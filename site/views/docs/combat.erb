@@ -1,7 +1,7 @@
 <h1 class="text-4xl pb-4 border-b border-dashed border-terminal-dim">Combat</h1>
 
 <p class="text-2xl pt-6 pb-4">
-  The combat system is turn-based with initiative rolls, attack/defend/flee actions, weapon bonuses, and healing items. Combat starts when a player attacks a creature.
+  The combat system is turn-based with initiative rolls, attack/defend/flee actions, weapon bonuses, and healing items. Combat starts when a player attacks a creature, or when a <a href="/docs/creatures#hostile" class="text-terminal-bright hover:underline">hostile creature</a> attacks a player.
 </p>
 
 <h2 id="starting" class="doc-section text-3xl pt-6 pb-3 border-b border-terminal-dim">Starting Combat</h2>
@@ -12,9 +12,8 @@
 
 <ol class="text-xl list-decimal list-inside space-y-2 pt-2">
   <li>Finds the creature in the current room</li>
-  <li>Initializes player health if not already set (default: 10 HP)</li>
   <li>Rolls initiative for both sides (1d20 each)</li>
-  <li>Whoever rolls higher goes first</li>
+  <li>Whoever rolls higher goes first, and the player does on a tie</li>
   <li>If the creature wins initiative, it immediately attacks</li>
 </ol>
 
@@ -113,7 +112,7 @@ damage = max(damage, <span class="num">1</span>)  <span class="comment">// alway
 <pre class="doc-code text-terminal-green mt-2"><span class="comment">// Using a health potion in combat:</span>
 <span class="comment">// 1. Player uses the item</span>
 <span class="comment">// 2. Health is restored (capped at max_health)</span>
-<span class="comment">// 3. Item is consumed if consumable: true</span>
+<span class="comment">// 3. Item is consumed unless consumable: false</span>
 <span class="comment">// 4. Creature counterattacks</span>
 
 <span class="key">"health_potion"</span>: {
@@ -133,7 +132,7 @@ damage = max(damage, <span class="num">1</span>)  <span class="comment">// alway
 
 <div class="text-xl space-y-3 pt-4">
   <p><span class="text-terminal-bright">Success rate:</span> 50%</p>
-  <p><span class="text-terminal-bright">On success:</span> Combat ends, player stays in the room, creature remains</p>
+  <p><span class="text-terminal-bright">On success:</span> Combat ends, player stays in the room, creature remains and keeps its wounds</p>
   <p><span class="text-terminal-bright">On failure:</span> Creature gets a free attack, combat continues</p>
   <p>The creature's <code class="text-terminal-bright">on_flee_msg</code> is shown when the player successfully flees.</p>
 </div>
@@ -150,14 +149,16 @@ damage = max(damage, <span class="num">1</span>)  <span class="comment">// alway
   <li>Combat ends</li>
 </ol>
 
+<p class="text-xl pt-3">Players who fight the same creature share its health, so another player can finish it.</p>
+
 <h2 id="death" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">Player Death</h2>
 
 <p class="text-xl pt-4 pb-3">When the player's HP reaches 0:</p>
 
 <ol class="text-xl list-decimal list-inside space-y-2 pt-2">
   <li>A game over message is displayed</li>
-  <li>The game enters <code class="text-terminal-bright">pending_restart</code> mode</li>
-  <li>The player is prompted to restart the game</li>
+  <li>The player can only type <code class="text-terminal-bright">restart</code>, which starts the game over for everyone</li>
+  <li>The other players can play on, and the host can heal the player back to life</li>
 </ol>
 
 <h2 id="flow" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">Combat Flow Diagram</h2>
@@ -166,32 +167,28 @@ damage = max(damage, <span class="num">1</span>)  <span class="comment">// alway
          |
     [Initiative Roll]
     Player: 1d20    Creature: 1d20
-         |
-    Higher goes first
-         |
-    +-----------+
-    | COMBAT    |
-    | ROUND     |
-    +-----------+
+    If the creature rolls higher, it attacks first
          |
     Player chooses action:
-    |             |           |            |
-  ATTACK       DEFEND       FLEE       USE ITEM
-    |             |           |            |
-  Deal dmg    +3 defense   50/50       Heal/effect
-    |             |         /    \          |
-    |             |     Escape  Fail       |
-    |             |       |      |         |
-    +------+------+       |   Free atk    |
-           |              |      |         |
-    Creature attacks      End    |         |
-           |              combat |         |
-    Check player HP        +-----+---------+
-           |                     |
-    Dead? --YES--> Game Over + Restart
-           |
-    Check creature HP
-           |
-    Dead? --YES--> Victory + Loot
-           |
-    Next round...</pre>
+    |             |             |            |
+  ATTACK       DEFEND         FLEE       USE ITEM
+    |             |             |            |
+  Deal dmg    +3 defense      50/50        Heal
+    |             |          /     \         |
+  Creature        |     Escape     Fail      |
+  at 0 HP?        |        |         |       |
+    |    \        |       End        |       |
+   No    Yes      |                  |       |
+    |     |       |                  |       |
+    |   Victory   |                  |       |
+    |   + Loot    |                  |       |
+    |             |                  |       |
+    +-------------+---------+--------+-------+
+                            |
+                    Creature attacks
+                            |
+                    Player at 0 HP?
+                     |           |
+                    Yes          No
+                     |           |
+                 Game Over   Next round...</pre>

@@ -28,17 +28,17 @@
     <tr>
       <td>Exit</td>
       <td><code>sets_flag</code></td>
-      <td>When the exit is unlocked or used</td>
+      <td>When the exit is unlocked with its item</td>
     </tr>
     <tr>
       <td>Item (on_use)</td>
       <td><code>on_use.sets_flag</code></td>
-      <td>When the item is used</td>
+      <td>When the item is used (type "unlock" only)</td>
     </tr>
     <tr>
       <td>NPC (dialogue)</td>
       <td><code>dialogue.sets_flag</code></td>
-      <td>When the player first greets the NPC</td>
+      <td>When a player talks to the NPC without a topic</td>
     </tr>
     <tr>
       <td>NPC (topic)</td>
@@ -96,50 +96,49 @@
 <h2 id="game-state" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">Game State Structure</h2>
 
 <p class="text-xl pt-4 pb-3">
-  The full game state maintained by the engine:
+  A whole game is one JSON document. The same state and the same command always give the same result, dice included:
 </p>
 
 <pre class="doc-code text-terminal-green mt-2">{
-  <span class="key">"world_snapshot"</span>: { <span class="comment">/* full copy of world_data at game start */</span> },
-  <span class="key">"player_states"</span>:   { <span class="comment">/* per-player state, keyed by user ID */</span> },
-  <span class="key">"room_states"</span>:     { <span class="comment">/* per-room state tracking contents */</span> },
-  <span class="key">"global_flags"</span>:    { <span class="comment">/* named boolean flags */</span> },
-  <span class="key">"container_states"</span>: { <span class="comment">/* open/closed state and contents */</span> },
-  <span class="key">"pending_restart"</span>: <span class="bool">false</span>
+  <span class="key">"world_snapshot"</span>: {},        <span class="comment">// the world as it was when the game began</span>
+  <span class="key">"seed"</span>: <span class="num">8123377</span>,             <span class="comment">// what the next dice roll comes from</span>
+  <span class="key">"starting_hp"</span>: <span class="num">10</span>,
+  <span class="key">"turn_count"</span>: <span class="num">12</span>,
+  <span class="key">"player_states"</span>: {},         <span class="comment">// by player ID, see below</span>
+  <span class="key">"creature_health"</span>: { <span class="key">"goblin"</span>: <span class="num">4</span> },
+  <span class="key">"room_states"</span>: {},           <span class="comment">// by room ID, see below</span>
+  <span class="key">"container_states"</span>: { <span class="key">"chest"</span>: { <span class="key">"open"</span>: <span class="bool">true</span>, <span class="key">"contents"</span>: [<span class="str">"ring"</span>] } },
+  <span class="key">"global_flags"</span>: { <span class="key">"gate_opened"</span>: <span class="bool">true</span> },
+  <span class="key">"unlocked_exits"</span>: { <span class="key">"hall_north"</span>: <span class="bool">true</span>, <span class="key">"vault_east"</span>: <span class="str">"once"</span> },
+  <span class="key">"revealed_exits"</span>: { <span class="key">"library_west"</span>: <span class="bool">true</span> },
+  <span class="key">"npc_movement"</span>: {},          <span class="comment">// how far each patrol is</span>
+  <span class="key">"won"</span>: <span class="bool">true</span>                  <span class="comment">// only once the goal is reached</span>
 }</pre>
 
 <h2 id="player-state" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">Player State</h2>
 
 <p class="text-xl pt-4 pb-3">
-  Each player has their own state tracked by user ID:
+  Each player has their own state, by player ID:
 </p>
 
 <pre class="doc-code text-terminal-green mt-2">{
+  <span class="key">"name"</span>: <span class="str">"Ada"</span>,
   <span class="key">"current_room"</span>: <span class="str">"tavern"</span>,
   <span class="key">"inventory"</span>: [<span class="str">"rusty_sword"</span>, <span class="str">"health_potion"</span>],
-  <span class="key">"health"</span>: <span class="num">10</span>,
+  <span class="key">"health"</span>: <span class="num">7</span>,
   <span class="key">"max_health"</span>: <span class="num">10</span>,
   <span class="key">"visited_rooms"</span>: [<span class="str">"tavern"</span>, <span class="str">"town_square"</span>],
+  <span class="key">"room_entries"</span>: { <span class="key">"town_square"</span>: <span class="num">1</span> },
+  <span class="key">"room_actions"</span>: { <span class="key">"tavern"</span>: <span class="num">2</span>, <span class="key">"town_square"</span>: <span class="num">3</span> },
 
-  <span class="comment">// Set when a dice roll is pending</span>
-  <span class="key">"pending_roll"</span>: {
-    <span class="key">"dc"</span>: <span class="num">12</span>,
-    <span class="key">"dice"</span>: <span class="str">"1d20"</span>,
-    <span class="key">"on_success"</span>: { <span class="comment">/* ... */</span> },
-    <span class="key">"on_failure"</span>: { <span class="comment">/* ... */</span> },
-    <span class="key">"source_item"</span>: <span class="str">"lockpick"</span>
-  },
+  <span class="comment">// Only during a fight</span>
+  <span class="key">"fighting"</span>: <span class="str">"goblin"</span>,
 
-  <span class="comment">// Set when in combat</span>
-  <span class="key">"combat"</span>: {
-    <span class="key">"active"</span>: <span class="bool">true</span>,
-    <span class="key">"creature_id"</span>: <span class="str">"goblin"</span>,
-    <span class="key">"creature_health"</span>: <span class="num">12</span>,
-    <span class="key">"creature_max_health"</span>: <span class="num">15</span>,
-    <span class="key">"round_number"</span>: <span class="num">3</span>,
-    <span class="key">"defending"</span>: <span class="bool">false</span>,
-    <span class="key">"turn_order"</span>: <span class="str">"player"</span>
-  }
+  <span class="comment">// Only while a dice roll is pending</span>
+  <span class="key">"pending_roll"</span>: { <span class="key">"dc"</span>: <span class="num">12</span>, <span class="key">"dice"</span>: <span class="str">"1d20"</span>, <span class="key">"source_item"</span>: <span class="str">"lockpick"</span> },
+
+  <span class="comment">// Only after RESTART, until the player answers</span>
+  <span class="key">"confirming_restart"</span>: <span class="bool">true</span>
 }</pre>
 
 <table class="doc-table mt-4">
@@ -147,63 +146,157 @@
     <tr><th>Field</th><th>Description</th></tr>
   </thead>
   <tbody>
-    <tr><td><code>current_room</code></td><td>ID of the room the player is currently in.</td></tr>
-    <tr><td><code>inventory</code></td><td>Array of item IDs the player is carrying.</td></tr>
-    <tr><td><code>health</code></td><td>Current hit points. Initialized on first combat.</td></tr>
-    <tr><td><code>max_health</code></td><td>Maximum hit points. Default: 10.</td></tr>
-    <tr><td><code>visited_rooms</code></td><td>Tracks rooms visited for <code>on_enter</code> first-visit events.</td></tr>
-    <tr><td><code>pending_roll</code></td><td>Active dice roll awaiting the player to type ROLL.</td></tr>
-    <tr><td><code>combat</code></td><td>Active combat state. See <a href="/docs/combat#actions" class="text-terminal-bright hover:underline">Combat</a>.</td></tr>
+    <tr><td><code>current_room</code></td><td>ID of the room the player is in.</td></tr>
+    <tr><td><code>inventory</code></td><td>IDs of the items the player carries.</td></tr>
+    <tr><td><code>health</code></td><td>Current hit points. At 0 the player is dead.</td></tr>
+    <tr><td><code>max_health</code></td><td>Maximum hit points: 10, unless the game's settings say otherwise.</td></tr>
+    <tr><td><code>visited_rooms</code></td><td>Which rooms have shown their <code>on_enter</code> text.</td></tr>
+    <tr><td><code>room_entries</code>, <code>room_actions</code></td><td>Counted for the <a href="/docs/creatures#attack-conditions" class="text-terminal-bright hover:underline">attack conditions</a> of creatures.</td></tr>
+    <tr><td><code>fighting</code></td><td>ID of the creature the player fights. See <a href="/docs/combat#actions" class="text-terminal-bright hover:underline">Combat</a>.</td></tr>
+    <tr><td><code>pending_roll</code></td><td>The <a href="/docs/dice-rolls#flow" class="text-terminal-bright hover:underline">dice roll</a> that waits for the player to type ROLL.</td></tr>
   </tbody>
 </table>
 
 <h2 id="room-state" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">Room State</h2>
 
 <p class="text-xl pt-4 pb-3">
-  Each room tracks what's currently in it. It starts as a copy of the room's <code>items</code>, <code>npcs</code>, and <code>creatures</code> arrays from the <a href="/docs/world-structure#room-state" class="text-terminal-bright hover:underline">world definition</a>, then changes as players take items, creatures are defeated, etc.
+  Each room tracks what is in it now. It starts as a copy of the room's <code>items</code>, <code>npcs</code>, and <code>creatures</code> arrays from the <a href="/docs/world-structure#room-state" class="text-terminal-bright hover:underline">world definition</a>, then changes as players take items, creatures are defeated, and patrols move.
 </p>
 
 <pre class="doc-code text-terminal-green mt-2">{
   <span class="key">"items"</span>: [<span class="str">"rusty_sword"</span>, <span class="str">"torch"</span>],
   <span class="key">"npcs"</span>: [<span class="str">"bartender"</span>],
-  <span class="key">"creatures"</span>: [<span class="str">"rat"</span>],
-  <span class="key">"modified"</span>: <span class="bool">false</span>
+  <span class="key">"creatures"</span>: [<span class="str">"rat"</span>]
 }</pre>
 
 <h2 id="exit-state" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">Exit & Container State</h2>
 
-<p class="text-xl pt-4 pb-3">
-  The engine also tracks persistent exit and container states:
-</p>
-
-<div class="text-xl space-y-3 pt-2">
+<div class="text-xl space-y-3 pt-4">
   <div class="border-l-2 border-terminal-dim pl-4">
     <div class="text-terminal-bright">Revealed exits</div>
-    <p class="pt-1">Hidden exits that have been discovered. Once revealed, they stay revealed.</p>
+    <p class="pt-1">Hidden exits that have been discovered. They stay revealed.</p>
   </div>
 
   <div class="border-l-2 border-terminal-dim pl-4">
     <div class="text-terminal-bright">Unlocked exits</div>
-    <p class="pt-1">Exits with <code>permanently_unlock: true</code> that have been unlocked. They stay unlocked.</p>
+    <p class="pt-1">Exits that an item or a dice roll has unlocked: <code>true</code> for good, or <code>"once"</code> for one passage, without <code>permanently_unlock</code>.</p>
   </div>
 
   <div class="border-l-2 border-terminal-dim pl-4">
     <div class="text-terminal-bright">Container states</div>
-    <p class="pt-1">Tracks which containers are open/closed and their current contents.</p>
+    <p class="pt-1">Which containers are open, and what is in them now.</p>
   </div>
 </div>
+
+<h2 id="events" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">Events</h2>
+
+<p class="text-xl pt-4 pb-3">
+  A command changes the state and gives a list of events: what happened, as plain data. Each event lists the IDs of the players who may know of it, or says <code>"everyone"</code>:
+</p>
+
+<pre class="doc-code text-terminal-green mt-2">{
+  <span class="key">"type"</span>: <span class="str">"took"</span>,
+  <span class="key">"seen_by"</span>: [<span class="str">"1"</span>, <span class="str">"2"</span>],
+  <span class="key">"player"</span>: { <span class="key">"id"</span>: <span class="str">"1"</span>, <span class="key">"name"</span>: <span class="str">"Ada"</span> },
+  <span class="key">"items"</span>: [{ <span class="key">"id"</span>: <span class="str">"rusty_sword"</span>, <span class="key">"name"</span>: <span class="str">"Rusty Sword"</span> }]
+}</pre>
+
+<table class="doc-table mt-4">
+  <thead>
+    <tr><th>Seen by</th><th>Events</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Everyone in the room</td><td><code>took</code>, <code>dropped</code>, <code>put</code>, <code>opened</code>, <code>closed</code>, <code>used</code>, <code>gave</code>, <code>exit_shown</code>, <code>left</code>, <code>arrived</code>, <code>npc_left</code>, <code>npc_arrived</code>, <code>provoked</code>, <code>engaged</code>, <code>struck</code>, <code>guarded</code>, <code>hurt</code>, <code>slain</code>, <code>fled</code>, <code>died</code>, <code>vanished</code>, <code>appeared</code>, <code>received</code></td></tr>
+    <tr><td>Only the player who acted</td><td><code>refused</code>, <code>help</code>, <code>saved</code>, <code>restart_asked</code>, <code>restart_cancelled</code>, <code>inventory</code>, <code>looked</code>, <code>examined</code>, <code>said</code>, <code>nodded</code>, <code>shrugged</code>, <code>grunted</code>, <code>attempted</code>, <code>outcome</code>, <code>already_done</code>, <code>fight_over</code></td></tr>
+    <tr><td>Everyone in the game</td><td><code>started</code>, <code>rolled</code>, <code>health_changed</code>, <code>won</code>, <code>narrated</code></td></tr>
+    <tr><td>Nobody</td><td><code>flag_set</code></td></tr>
+  </tbody>
+</table>
+
+<p class="text-xl pt-4 pb-3">
+  The Narrator turns events into words: <em>"You take the Rusty Sword."</em> for one player, <em>"Ada takes the Rusty Sword."</em> for the others. Where your world has its own text, such as <code>on_open_message</code>, the player who acted reads that.
+</p>
+
+<h2 id="view" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">The View</h2>
+
+<p class="text-xl pt-4 pb-3">
+  The view is everything one player can see and do now, and nothing else. It never tells what is in a closed container, where a hidden exit is, or what another player carries.
+</p>
+
+<pre class="doc-code text-terminal-green mt-2">{
+  <span class="key">"status"</span>: <span class="str">"free"</span>,            <span class="comment">// or "fighting", "rolling", "dead", "confirming"</span>
+  <span class="key">"health"</span>: <span class="num">10</span>,
+  <span class="key">"max_health"</span>: <span class="num">10</span>,
+  <span class="key">"room"</span>: {
+    <span class="key">"id"</span>: <span class="str">"tavern"</span>,
+    <span class="key">"name"</span>: <span class="str">"The Tavern"</span>,
+    <span class="key">"description"</span>: <span class="str">"A dimly lit tavern."</span>,
+    <span class="key">"items"</span>: [{ <span class="key">"id"</span>: <span class="str">"torch"</span>, <span class="key">"name"</span>: <span class="str">"Torch"</span> }],
+    <span class="key">"npcs"</span>: [{ <span class="key">"id"</span>: <span class="str">"bartender"</span>, <span class="key">"name"</span>: <span class="str">"Bartender"</span> }],
+    <span class="key">"creatures"</span>: [],
+    <span class="key">"players"</span>: [{ <span class="key">"id"</span>: <span class="str">"2"</span>, <span class="key">"name"</span>: <span class="str">"Ben"</span> }],
+    <span class="key">"exits"</span>: [{ <span class="key">"direction"</span>: <span class="str">"north"</span> }]
+  },
+  <span class="key">"inventory"</span>: [{ <span class="key">"id"</span>: <span class="str">"map"</span>, <span class="key">"name"</span>: <span class="str">"Map"</span>, <span class="key">"description"</span>: <span class="str">"An old map."</span> }],
+  <span class="key">"actions"</span>: {                 <span class="comment">// what may be typed now, and about what</span>
+    <span class="key">"look"</span>: [], <span class="key">"inventory"</span>: [], <span class="key">"restart"</span>: [],
+    <span class="key">"go"</span>: [<span class="str">"north"</span>],
+    <span class="key">"examine"</span>: [<span class="str">"torch"</span>, <span class="str">"map"</span>, <span class="str">"bartender"</span>],
+    <span class="key">"take"</span>: [<span class="str">"torch"</span>],
+    <span class="key">"drop"</span>: [<span class="str">"map"</span>],
+    <span class="key">"use"</span>: [<span class="str">"map"</span>],
+    <span class="key">"give"</span>: [<span class="str">"map"</span>],
+    <span class="key">"talk"</span>: [<span class="str">"bartender"</span>]
+  }
+}</pre>
+
+<p class="text-xl pt-4 pb-3">
+  During a fight there is also <code>fighting</code>: the creature, with its <code>health</code> in percent. Once the goal is reached, <code>won</code> is <code>true</code>.
+</p>
+
+<h2 id="calls" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">The Four Calls</h2>
+
+<p class="text-xl pt-4 pb-3">
+  Everything a program needs to play, host, or check a world is in four calls. Each answers in JSON. They run from a shell in the project's repository:
+</p>
+
+<table class="doc-table mt-4">
+  <thead>
+    <tr><th>Call</th><th>Answer</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>bin/world view FILE</code></td><td>The view of one player.</td></tr>
+    <tr><td><code>bin/world act FILE "take torch"</code></td><td>Plays one command: the events this player may know of, and their new view.</td></tr>
+    <tr><td><code>bin/world propose FILE '{"do": "say", "text": "Thunder rolls."}'</code></td><td>A game master's change from outside the game: the events, or a <code>refused</code> event with the reason. Nothing changes if it does not fit the world, or if the goal could no longer be reached.</td></tr>
+    <tr><td><code>bin/world check FILE --json</code></td><td>Problems in the world, and whether it can be won: the shortest win, and where a player can get stuck. See <a href="/docs/world-structure#goal" class="text-terminal-bright hover:underline">goal</a>.</td></tr>
+  </tbody>
+</table>
+
+<p class="text-xl pt-4 pb-3">
+  With <code>--save GAME</code> the first three keep the game in a file from one call to the next, and <code>--player ID</code> says who plays. <code>propose</code> knows these changes:
+</p>
+
+<table class="doc-table mt-4">
+  <thead>
+    <tr><th>Change</th><th>Example</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Heal or hurt a player</td><td><code>{"do": "heal", "player": "1", "amount": 5}</code></td></tr>
+    <tr><td>Move an item</td><td><code>{"do": "move", "item": "torch", "room": "cellar"}</code> or <code>"player": "1"</code></td></tr>
+    <tr><td>Move an NPC or creature</td><td><code>{"do": "move", "npc": "bartender", "room": "cellar"}</code></td></tr>
+    <tr><td>Set a flag</td><td><code>{"do": "set_flag", "flag": "gate_opened", "value": true}</code></td></tr>
+    <tr><td>Tell everyone something</td><td><code>{"do": "say", "text": "Thunder rolls."}</code></td></tr>
+  </tbody>
+</table>
 
 <h2 id="restart" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">Restart</h2>
 
 <p class="text-xl pt-4 pb-3">
-  When a player types <code class="text-terminal-bright">restart</code> (or dies), the engine enters <code>pending_restart</code> mode and prompts for confirmation. On <code>YES</code>:
+  When a player types <code class="text-terminal-bright">restart</code>, the engine asks that player to confirm. On <code>YES</code> the game starts over for everyone:
 </p>
 
 <ul class="text-xl list-disc list-inside space-y-2 pt-2">
-  <li>All player state is reset</li>
-  <li>All room state is reset</li>
-  <li>All flags are cleared</li>
-  <li>All container states are reset</li>
-  <li>The world is re-snapshotted from the original data</li>
-  <li>The player starts back in <code>meta.starting_room</code></li>
+  <li>Players, rooms, containers, exits, creatures, and flags are as at the start</li>
+  <li>Every player is back in <code>meta.starting_room</code></li>
+  <li>The world is the newest version, so your later changes to it are in</li>
 </ul>

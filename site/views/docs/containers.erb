@@ -134,6 +134,10 @@
       <td><code>take [item] from [container]</code></td>
       <td>Takes an item from an open container.</td>
     </tr>
+    <tr>
+      <td><code>put [item] in [container]</code></td>
+      <td>Puts a carried item into an open container.</td>
+    </tr>
   </tbody>
 </table>
 
@@ -162,7 +166,7 @@
 <h2 id="nesting" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">Nested Containers</h2>
 
 <p class="text-xl pt-4 pb-3">
-  Containers can hold other containers, creating nested structures. The engine supports recursive searching through open containers.
+  Containers can hold other containers, creating nested structures. The engine looks through all open containers, however deep. A container can be in one place only: the validator refuses a world that places it twice.
 </p>
 
 <pre class="doc-code text-terminal-green mt-2"><span class="comment">// A chest containing a box containing a ring</span>
@@ -192,7 +196,7 @@
 <ul class="text-xl list-disc list-inside space-y-2 pt-2">
   <li><strong>Closed:</strong> The <code>closed_description</code> (or default description)</li>
   <li><strong>Open with items:</strong> The <code>open_description</code> + a list of contents</li>
-  <li><strong>Open and empty:</strong> The <code>empty_message</code> (or a default "It's empty.")</li>
+  <li><strong>Open and empty:</strong> The <code>open_description</code> + the <code>empty_message</code> (or a default "It's empty.")</li>
 </ul>
 
 <h2 id="example" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">Full Example</h2>

@@ -42,7 +42,7 @@
     <tr>
       <td><code>leave</code></td>
       <td>leave, exit</td>
-      <td><code>leave</code>, <code>exit</code></td>
+      <td><code>leave north</code>, <code>exit gate</code></td>
     </tr>
     <tr>
       <td><code>climb</code></td>
@@ -92,7 +92,7 @@
     <tr>
       <td><code>inventory</code></td>
       <td>inventory, inv, i</td>
-      <td><code>i</code> - lists items you're carrying</td>
+      <td><code>i</code> - points to the sidebar, which shows what you carry</td>
     </tr>
   </tbody>
 </table>
@@ -107,12 +107,12 @@
     <tr>
       <td><code>take</code></td>
       <td>take, get, grab, pickup, pick</td>
-      <td><code>take sword</code>, <code>grab key</code>, <code>get potion</code></td>
+      <td><code>take sword</code>, <code>pick up key</code>, <code>get ring from box</code>, <code>take all</code></td>
     </tr>
     <tr>
       <td><code>drop</code></td>
-      <td>drop, discard</td>
-      <td><code>drop sword</code></td>
+      <td>drop, discard, put down</td>
+      <td><code>drop sword</code>, <code>put down sword</code></td>
     </tr>
     <tr>
       <td><code>use</code></td>
@@ -137,7 +137,12 @@
     <tr>
       <td><code>close</code></td>
       <td>close, shut</td>
-      <td><code>close chest</code>, <code>shut door</code></td>
+      <td><code>close chest</code>, <code>shut cabinet</code></td>
+    </tr>
+    <tr>
+      <td><code>put</code></td>
+      <td>put, place, insert</td>
+      <td><code>put ring in box</code></td>
     </tr>
   </tbody>
 </table>
@@ -207,7 +212,12 @@
     <tr>
       <td><code>restart</code></td>
       <td>restart, reset</td>
-      <td><code>restart</code> - restart the game (with confirmation)</td>
+      <td><code>restart</code> - restart the game for everyone (with confirmation)</td>
+    </tr>
+    <tr>
+      <td><code>save</code></td>
+      <td>save, quit, q</td>
+      <td><code>save</code> - a reminder that every command is saved already</td>
     </tr>
   </tbody>
 </table>
@@ -220,17 +230,27 @@
 
 <div class="text-xl space-y-3 pt-2">
   <div class="border-l-2 border-terminal-bright pl-4">
-    <div class="text-terminal-bright">1. Pending Roll (highest priority)</div>
+    <div class="text-terminal-bright">1. Restart Question (highest priority)</div>
+    <p class="pt-1">After <code>restart</code>, only <code>yes</code> or <code>no</code> is accepted from that player.</p>
+  </div>
+
+  <div class="border-l-2 border-terminal-bright pl-4">
+    <div class="text-terminal-bright">2. Death</div>
+    <p class="pt-1">A dead player can only <code>restart</code>.</p>
+  </div>
+
+  <div class="border-l-2 border-terminal-bright pl-4">
+    <div class="text-terminal-bright">3. Pending Roll</div>
     <p class="pt-1">If a dice roll is pending, <strong>only</strong> the <code>roll</code> command is accepted. Everything else is rejected.</p>
   </div>
 
   <div class="border-l-2 border-terminal-bright pl-4">
-    <div class="text-terminal-bright">2. Active Combat</div>
+    <div class="text-terminal-bright">4. Active Combat</div>
     <p class="pt-1">If in combat, only combat commands are accepted: <code>attack</code>, <code>defend</code>, <code>flee</code>, <code>use</code>, <code>inventory</code>, <code>examine</code>, <code>look</code>.</p>
   </div>
 
   <div class="border-l-2 border-terminal-bright pl-4">
-    <div class="text-terminal-bright">3. Normal Routing</div>
+    <div class="text-terminal-bright">5. Normal Routing</div>
     <p class="pt-1">Commands route to their appropriate handler based on verb.</p>
   </div>
 </div>
@@ -245,10 +265,10 @@
     <tr><td>MovementHandler</td><td>go, enter, leave, climb</td></tr>
     <tr><td>ExamineHandler</td><td>look, examine, inventory</td></tr>
     <tr><td>ItemHandler</td><td>take, drop, use</td></tr>
-    <tr><td>ContainerHandler</td><td>open, close</td></tr>
-    <tr><td>InteractHandler</td><td>talk, give, attack (to start combat)</td></tr>
-    <tr><td>CombatHandler</td><td>attack, defend, flee, use (during combat)</td></tr>
+    <tr><td>ContainerHandler</td><td>open, close, put</td></tr>
+    <tr><td>InteractHandler</td><td>talk, give</td></tr>
+    <tr><td>CombatHandler</td><td>attack, and every command during combat</td></tr>
     <tr><td>RollHandler</td><td>roll</td></tr>
-    <tr><td>RestartHandler</td><td>restart</td></tr>
+    <tr><td>Turn</td><td>help, save, restart</td></tr>
   </tbody>
 </table>

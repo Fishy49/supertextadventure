@@ -87,6 +87,23 @@ module ClassicGame
       assert_empty game.player_state(2)["inventory"]
     end
 
+    test "asking for help, mistyping, saving and restarting take no turn" do
+      patrol = { "type" => "patrol", "schedule" => [{ "room" => "lair", "duration" => 1 }, { "room" => "den", "duration" => 1 }] }
+      ogre = { "name" => "Ogre", "health" => 50, "attack" => 1, "hostile" => true, "attack_condition" => { "moves" => 2 } }
+      game = build_game(world_data: build_world(
+        rooms: { "lair" => { "name" => "Lair", "description" => "Dark.", "exits" => {}, "creatures" => ["ogre"], "npcs" => ["cook"] },
+                 "den" => { "name" => "Den", "description" => "Dark.", "exits" => {} } },
+        creatures: { "ogre" => ogre }, npcs: { "cook" => { "name" => "Cook", "movement" => patrol } }
+      ))
+
+      replies = ["help", "lokk", "", "save", "quit", "restart", "no", "look"].map { |text| play(game, text) }
+      assert_no_match(/attacks you|Cook leaves/, replies.join)
+      assert_equal 1, game.turn_count
+
+      assert_match(/Cook leaves/, play(game, "look"))
+      assert game.player_state(1)["combat"]
+    end
+
     test "two players cannot both kill the same creature" do
       game = two_players_fighting_a_rat
 

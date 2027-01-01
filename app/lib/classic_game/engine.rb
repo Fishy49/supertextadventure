@@ -2,6 +2,9 @@
 
 module ClassicGame
   class Engine
+    # Talking to the game rather than to the world: no turn passes.
+    FREE_VERBS = %i[unknown help save quit restart].freeze
+
     class << self
       def execute(game:, user:, command_text:)
         # Row-lock the game so concurrent commands are serialized: handlers
@@ -48,11 +51,10 @@ module ClassicGame
           # Route to appropriate handler
           handler = get_handler(command[:verb], game: game, user_id: user.id)
 
-          result = if handler
-                     handler.handle(command)
-                   else
-                     unknown_command_response(command)
-                   end
+          return unknown_command_response(command) unless handler
+
+          result = handler.handle(command)
+          return result if FREE_VERBS.include?(command[:verb])
 
           # Check for aggressive creatures after the player acts. Fleeing buys
           # one free turn, or the same creature would attack again at once.

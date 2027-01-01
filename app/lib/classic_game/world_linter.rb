@@ -217,7 +217,7 @@ module ClassicGame
 
         report("info", "exit.redundant_use_item", base,
                "Exit #{direction} sets both requires and use_item to the same item; " \
-               "requires alone already lets the player through.")
+               "the player has to USE it, and requires does nothing.")
       end
 
       def lint_items
@@ -335,7 +335,7 @@ module ClassicGame
           report("warn", "topic.no_text", path, "Topic \"#{tk}\" has no text.") unless truthy?(topic["text"])
           unless topic["keywords"].is_a?(Array) && topic["keywords"].any?
             report("warn", "topic.no_keywords", path,
-                   "Topic \"#{tk}\" has no keywords, so players cannot ask about it.")
+                   "Topic \"#{tk}\" has no keywords, so players can ask about it only by typing its exact key.")
           end
           unless (truthy?(topic["requires_flag"]) || truthy?(topic["requires_item"])) && !truthy?(topic["locked_text"])
             next

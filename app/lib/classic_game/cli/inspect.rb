@@ -6,7 +6,8 @@ module ClassicGame
     module Inspect
       EXPLANATIONS = {
         "schema.invalid" => ["The value does not match the world schema at that path.",
-                             "Run bin/world show FILE PATH and compare with public/contract/world.schema.json."],
+                             "Run bin/world show FILE PATH and compare with " \
+                             "app/lib/classic_game/contract/world.schema.json."],
         "starting_room.missing" => ["meta.starting_room is absent or names a room that does not exist.",
                                     "Set it to a real room id: bin/world set FILE meta.starting_room ROOM."],
         "ref.missing" => ["The path names a room, item, npc, or creature that is not defined.",
@@ -25,8 +26,8 @@ module ClassicGame
                                 "Place the key: bin/world place FILE ITEM ROOM."],
         "exit.flag_never_set" => ["The exit is gated on a flag nothing sets.",
                                   "Add a sets_flag that the player can reach."],
-        "exit.redundant_use_item" => ["requires and use_item name the same item, and requires alone is enough.",
-                                      "Drop one of them."],
+        "exit.redundant_use_item" => ["requires and use_item name the same item. It must be used; requires is ignored.",
+                                      "Drop requires, or drop use_item if carrying the item should be enough."],
         "exit.key_left_behind" => ["A player can walk past the key, reach this exit, and have no way back to fetch it.",
                                    "Add a way back, or place the key on this side of the one-way exit."],
         "exit.uses_up_needed_item" => ["The exit uses up an item that something else needs, and there is only one.",
@@ -53,7 +54,8 @@ module ClassicGame
         "dialogue.empty" => ["Dialogue has neither greeting nor default, so talking says nothing.",
                              "Add dialogue.greeting."],
         "topic.no_text" => ["The topic has no text to say.", "Add text."],
-        "topic.no_keywords" => ["Players ask about topics by keyword, and this topic has none.", "Add keywords."],
+        "topic.no_keywords" => ["Players ask about topics by keyword. With none, only the topic's exact key works.",
+                                "Add keywords."],
         "topic.gated_without_locked_text" => ["The topic is gated but has no locked_text.",
                                               "Add locked_text so players learn they are missing something."],
         "npc.gives_without_accepts" => ["gives_item only triggers after accepts_item is given.", "Add accepts_item."],

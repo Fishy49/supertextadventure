@@ -271,7 +271,7 @@ export function lintWorld(world, contract) {
         if (needed.length && uses.length - needed.length <= 1) report("warn", "exit.uses_up_needed_item", base + ".consume_item", "Exit " + d + ' uses up "' + itemName(ex.use_item) + '", which is also needed at ' + needed[0] + ".");
       }
       if (truthy(ex.requires_flag) && !flagSet(ex.requires_flag)) report("warn", "exit.flag_never_set", base + ".requires_flag", "Exit " + d + ' is gated on flag "' + ex.requires_flag + '", which nothing ever sets.');
-      if (truthy(ex.use_item) && truthy(ex.requires) && ex.use_item === ex.requires) report("info", "exit.redundant_use_item", base, "Exit " + d + " sets both requires and use_item to the same item; requires alone already lets the player through.");
+      if (truthy(ex.use_item) && truthy(ex.requires) && ex.use_item === ex.requires) report("info", "exit.redundant_use_item", base, "Exit " + d + " sets both requires and use_item to the same item; the player has to USE it, and requires does nothing.");
     }
     if (typeof r.description === "string" && Array.isArray(r.items)) {
       const text = r.description.toLowerCase();
@@ -325,7 +325,7 @@ export function lintWorld(world, contract) {
         const t = topics[tk]; if (!isObj(t)) continue;
         const path = base + ".dialogue.topics." + tk;
         if (!truthy(t.text)) report("warn", "topic.no_text", path, 'Topic "' + tk + '" has no text.');
-        if (!(Array.isArray(t.keywords) && t.keywords.length)) report("warn", "topic.no_keywords", path, 'Topic "' + tk + '" has no keywords, so players cannot ask about it.');
+        if (!(Array.isArray(t.keywords) && t.keywords.length)) report("warn", "topic.no_keywords", path, 'Topic "' + tk + '" has no keywords, so players can ask about it only by typing its exact key.');
         if ((truthy(t.requires_flag) || truthy(t.requires_item)) && !truthy(t.locked_text)) report("info", "topic.gated_without_locked_text", path, 'Topic "' + tk + '" is gated but has no locked_text.');
       }
     }

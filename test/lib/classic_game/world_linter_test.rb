@@ -4,6 +4,8 @@ require "test_helper"
 
 module ClassicGame
   class WorldLinterTest < ActiveSupport::TestCase
+    include ClassicGameTestHelper
+
     FIXTURES = Rails.root.join("test/fixtures/files/worlds")
 
     Dir[FIXTURES.join("lint/*.json")].reject { |f| f.end_with?(".expected.json") }.sort.each do |file|
@@ -50,10 +52,41 @@ module ClassicGame
       assert_match(/rooms\.start\.exits\.north\.requires_flag/, problem[:message])
     end
 
+    # Each of these plays the world the advice is about, then reads the advice.
+    test "advice on an exit with both requires and use_item matches the game" do
+      world = JSON.parse(File.read(FIXTURES.join("lint/exits_and_keys.json")))
+      game = build_game(world_data: world, player_state: player_state_in("start", inventory: ["pass"]))
+
+      assert_equal "That way is blocked.", play(game, "east")
+      play game, "use pass on east"
+      assert_includes play(game, "east"), "=== Room ==="
+      assert_includes advice(world, "exit.redundant_use_item"), "the player has to USE it, and requires does nothing"
+    end
+
+    test "advice on a topic without keywords matches the game" do
+      bob = { "name" => "Bob", "description" => "Big.", "dialogue" => { "greeting" => "Hi.", "topics" => { "tab" => { "text" => "You owe me." } } } }
+      world = build_world(rooms: { "bar" => { "name" => "Bar", "description" => "Loud.", "npcs" => ["bob"] } }, npcs: { "bob" => bob })
+
+      assert_includes play(build_game(world_data: world), "ask bob about tab"), "You owe me."
+      assert_includes advice(world, "topic.no_keywords"), "only by typing its exact key"
+    end
+
+    test "the schema named in the advice exists" do
+      file = Cli::Inspect::EXPLANATIONS["schema.invalid"].last[/\S+\.json/]
+
+      assert_path_exists Rails.root.join(file)
+    end
+
     test "a world that is not an object lints without raising" do
       problems = WorldLinter.new("[]").problems
       assert(problems.all? { |p| p[:level] == "error" })
       assert_not_empty problems
     end
+
+    private
+
+      def advice(world, code)
+        WorldLinter.new(world).lint_problems.find { |p| p[:code] == code }[:message]
+      end
   end
 end

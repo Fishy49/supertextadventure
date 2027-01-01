@@ -26,7 +26,8 @@ module ClassicGame
       { events: events, state: new_state }
     end
 
-    def self.victory(state, player_id)
+    # Told once in a game, in the same answer as what reached the goal
+    def self.victory(state, player_id = nil)
       return [] unless state.win
 
       [Event.build(state, "won", player_id: player_id, text: state.world.dig("goal", "text"))]

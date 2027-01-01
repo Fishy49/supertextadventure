@@ -16,13 +16,15 @@ A complete text adventure game engine for creating classic dungeon-crawl and exp
 8. **Narrator** - The only place that puts events into words, for one reader
 9. **View** - What one player can see and do now. Everything that shows a game reads this
 10. **Search** - Plays a game in every way that matters, to prove that its goal can be reached
+11. **Proposal** - A game master's change, made if it fits the world and refused if not
+12. **Api** - All of this in four calls, with JSON in and out: `view`, `act`, `propose`, `check`
 
 The engine reads and writes no database, clock or global randomness. The same
 state and the same command always give the same result.
 
 ### Data Flow
 
-`ClassicCommandJob` locks the game row. `ClassicPlay` calls the engine with
+`ClassicCommandJob` locks the game row. `ClassicPlay` calls `Api` with
 `game.state`, saves the new state once and gives each player their own story.
 
 ## World Definition Format

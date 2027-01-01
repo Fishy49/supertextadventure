@@ -116,7 +116,7 @@ module ClassicGame
         state = LoadedDice.new(@state.copy.data.merge("world_snapshot" => @slice.world))
         player = state.player_state(@player)
         player["inventory"] = state.data["player_states"].values.flat_map { |one| one["inventory"] }
-        state.data["player_states"] = { PLAYER => player }
+        state.data["player_states"] = { PLAYER => player.except("confirming_restart") }
         fill_in(state)
         forget(state)
         settle(state)

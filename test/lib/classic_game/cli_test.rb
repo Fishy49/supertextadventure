@@ -214,6 +214,27 @@ module ClassicGame
       assert_equal "start", result.dig("view", "room", "id")
     end
 
+    test "view, act and propose play one game from call to call" do
+      saved = File.join(@dir, "game.json")
+      ask = lambda do |*args|
+        status, out, = world(args.first, Rails.root.join("games/the_crystal_quest.json"), *args.drop(1), "--save", saved)
+        [status, JSON.parse(out)]
+      end
+
+      assert_equal "tavern", ask.call("view").last["room"]["id"]
+      status, answer = ask.call("act", "go north")
+      assert_equal [0, "forest_edge"], [status, answer["view"]["room"]["id"]]
+      assert_equal "forest_edge", ask.call("view").last["room"]["id"]
+      assert_equal "tavern", ask.call("view", "--player", "2").last["room"]["id"]
+
+      status, answer = ask.call("propose", '{"do":"move","item":"power_crystal","player":"1"}')
+      assert_equal [0, %w[vanished received]], [status, answer["events"].pluck("type")]
+      assert_equal ["power_crystal"], ask.call("view").last["inventory"].pluck("id")
+      status, answer = ask.call("propose", '{"do":"set_flag","flag":"gate"}')
+      assert_equal [1, "no_such_flag"], [status, answer["events"].first["reason"]]
+      assert_equal 2, world("propose", @file, "{nonsense").first
+    end
+
     test "explain lists codes and describes one" do
       status, out, = world("explain")
       assert_equal 0, status

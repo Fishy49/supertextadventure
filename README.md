@@ -87,8 +87,9 @@ bin/world play games/my_world.json --script games/my_world.walkthrough.txt
 
 `check` also plays the world in every way that matters, to prove that its goal
 can be reached and to find where a player can get stuck for good. Run
-`bin/world help` for every command and `bin/world explain` for the check codes. Each shipped game in `games/` has a walkthrough script next to it that
-the test suite plays through, so a game that cannot be finished fails CI.
+`bin/world help` for every command and `bin/world explain` for the check codes.
+Each shipped game in `games/` has a walkthrough script next to it that the test
+suite plays through, so a game that cannot be finished fails CI.
 
 ## Website and Docs
 

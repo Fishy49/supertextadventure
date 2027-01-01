@@ -8,13 +8,13 @@ class ClassicPlay
   end
 
   def command(seat, text)
-    finish seat, ClassicGame::Engine.execute(state: game.state, player_id: seat.user_id, command_text: text,
-                                             latest_world: game.world.world_data)
+    finish seat, ClassicGame::Api.act(game.state, seat.user_id, text, latest_world: game.world.world_data)
   end
 
   # From the host, who heals or hurts a player
   def change_health(seat, change)
-    finish seat, ClassicGame::Engine.change_health(state: game.state, player_id: seat.user_id, change: change)
+    finish seat, ClassicGame::Api.propose(game.state, "do" => change.positive? ? "heal" : "hurt",
+                                                      "player" => seat.user_id, "amount" => change.abs)
   end
 
   private

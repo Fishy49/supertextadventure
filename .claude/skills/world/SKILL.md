@@ -46,6 +46,9 @@ Add `--json` to any command for machine-readable output. Exit codes: 0 ok,
 | `unplace FILE ID` | Take an entity out of every room and container |
 | `apply FILE [OPS.json or -]` | Apply a JSON array of operations in one call |
 | `play FILE [--script F] [--commands "a; b"] [--seed N]` | Play headlessly; with no input flags it reads stdin, or prompts on a terminal |
+| `view FILE [--save GAME] [--player ID]` | What a player sees and can do now, as JSON |
+| `act FILE COMMAND [--save GAME] [--player ID]` | Play one command; gives the events this player may know of and the new view |
+| `propose FILE CHANGE [--save GAME]` | Make a game master's change, or say why not (exit code 1) |
 | `explain [CODE]` | What a check code means and how to fix it |
 
 Sections are `rooms`, `items`, `npcs`, `creatures`. Ids are keys inside those
@@ -85,6 +88,31 @@ command line. Twenty edits in one process beats twenty boots.
 ]
 ```
 
+## Playing call by call
+
+`view`, `act` and `propose` answer in one line of JSON. With `--save GAME.json`
+the game goes on from one call to the next; without it every call starts a new
+game. `--player 2` is a second player in the same game.
+
+```sh
+bin/world act FILE "take lamp" --save /tmp/game.json
+bin/world propose FILE '{"do":"move","item":"lamp","room":"cellar"}' --save /tmp/game.json
+```
+
+A change is one of these, and must fit the world: what it names exists, a
+thing that is used up does not come back, and a goal that could be reached
+stays within reach (`goal_lost`).
+
+```json
+{ "do": "heal", "player": "1", "amount": 5 }
+{ "do": "hurt", "player": "1", "amount": 5 }
+{ "do": "move", "item": "lamp", "player": "1" }
+{ "do": "move", "npc": "cook", "room": "cellar" }
+{ "do": "move", "creature": "rat", "room": "cellar" }
+{ "do": "set_flag", "flag": "door_open", "value": true }
+{ "do": "say", "text": "Thunder rolls." }
+```
+
 ## Walkthrough scripts
 
 One command per line. Blank lines and `#` comments are ignored. `expect`
@@ -116,5 +144,5 @@ nobody can obtain, a lock with no key, a flag that is checked but never set.
 Infos are advisory. `bin/world explain CODE` gives the meaning and the fix for
 any code.
 
-The same checks run in the browser World Builder and in the Rails model, from
-the shared contract in `app/lib/classic_game/contract/`.
+The same checks, without the search for a win, run in the browser World Builder
+and in the Rails model, from the shared contract in `app/lib/classic_game/contract/`.

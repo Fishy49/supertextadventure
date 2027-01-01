@@ -28,6 +28,22 @@ module ClassicGame
         (world.dig("rooms", room_id.to_s, kind) || []) + patrols.keys
       end
 
+      # Gives who left and who arrived: nothing if there is nobody to move
+      def move(state, kind, id, destination)
+        from = state.world["rooms"].keys.find { |room_id| state.room_state(room_id)[kind].include?(id) }
+        movement = state.world.dig(kind, id, "movement") || {}
+        return [] if from == destination
+        # In no room: it was killed, unless it was still waiting to arrive
+        return [] if from.nil? && (movement["type"] == "patrol" || placed?(state.world, id, kind))
+
+        state.room_state(from)[kind].delete(id) if from
+        state.room_state(destination)[kind] << id
+
+        npc = state.thing(kind, id)
+        [(Event.build(state, "npc_left", room_id: from, npc: npc, text: movement["depart_msg"]) if from),
+         Event.build(state, "npc_arrived", room_id: destination, npc: npc, text: movement["arrive_msg"])].compact
+      end
+
       private
 
         def placed?(world, id, kind)
@@ -55,21 +71,6 @@ module ClassicGame
           progress["schedule_index"] = index
           progress["turns_in_step"] = 1
           schedule[index]["room"]
-        end
-
-        def move(state, kind, id, destination)
-          from = state.world["rooms"].keys.find { |room_id| state.room_state(room_id)[kind].include?(id) }
-          movement = state.world.dig(kind, id, "movement")
-          return [] if from == destination
-          # In no room: it was killed, unless it was still waiting to arrive
-          return [] if from.nil? && (movement["type"] == "patrol" || placed?(state.world, id, kind))
-
-          state.room_state(from)[kind].delete(id) if from
-          state.room_state(destination)[kind] << id
-
-          npc = state.thing(kind, id)
-          [(Event.build(state, "npc_left", room_id: from, npc: npc, text: movement["depart_msg"]) if from),
-           Event.build(state, "npc_arrived", room_id: destination, npc: npc, text: movement["arrive_msg"])].compact
         end
     end
   end

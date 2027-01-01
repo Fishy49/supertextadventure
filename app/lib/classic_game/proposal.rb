@@ -121,7 +121,7 @@ module ClassicGame
 
       def winnable?(state)
         living = state.data["player_states"].keys.reject { |id| state.dead?(id) }
-        living.any? { |id| Search.new(state, player: id, seconds: 3).winnable? }
+        living.any? { |id| Search.new(state, player: id, seconds: 1).winnable? }
       end
   end
 end

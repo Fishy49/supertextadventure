@@ -10,6 +10,7 @@ module ClassicGame
         @fights = fights
       end
 
+      # A fight that nothing depends on is only there to get out of
       def to_a
         return ["flee"] if state.status(player_id) == "fighting" && !@fights
 

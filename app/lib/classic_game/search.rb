@@ -66,9 +66,9 @@ module ClassicGame
           next node.open = true if @stopped_by ||= limit(node)
 
           play_on(node)
-          break if !all && nodes.any?(&:won?)
+          break if @win && !all
         end
-        nodes.find(&:won?)
+        @win
       end
 
       def limit(node)
@@ -95,6 +95,7 @@ module ClassicGame
           node = Node.new(state: state, strength: strength, parent: parent, command: command, from: [],
                           depth: parent ? parent.depth + 1 : 0)
           [alike, nodes].each { |list| list << node }
+          @win ||= node if node.won?
         end
         node.from << [parent, command] if parent
       end

@@ -5,6 +5,8 @@ module ClassicGame
   # engine, with no database behind it. The CLI plays worlds through it, and
   # the handler tests use it as their double.
   class HeadlessGame
+    include Containers
+
     attr_accessor :game_state
 
     class NullMessages
@@ -78,38 +80,6 @@ module ClassicGame
     def reveal_exit(room_id, direction)
       @game_state["revealed_exits"] ||= {}
       @game_state["revealed_exits"]["#{room_id}_#{direction}"] = true
-    end
-
-    def container_open?(container_id)
-      state = @game_state.dig("container_states", container_id.to_s)
-      return state["open"] if state
-
-      item_def = world_snapshot.dig("items", container_id.to_s)
-      item_def&.dig("starts_closed") == false
-    end
-
-    def open_container(container_id)
-      @game_state["container_states"] ||= {}
-      @game_state["container_states"][container_id.to_s] = { "open" => true }
-    end
-
-    def close_container(container_id)
-      @game_state["container_states"] ||= {}
-      @game_state["container_states"][container_id.to_s] = { "open" => false }
-    end
-
-    def container_contents(container_id)
-      original = world_snapshot.dig("items", container_id.to_s, "contents") || []
-      removed = @game_state.dig("container_states", container_id.to_s, "removed_items") || []
-      original - removed
-    end
-
-    def remove_from_container(container_id, item_id)
-      @game_state["container_states"] ||= {}
-      @game_state["container_states"][container_id.to_s] ||= {}
-      @game_state["container_states"][container_id.to_s]["removed_items"] ||= []
-      @game_state["container_states"][container_id.to_s]["removed_items"] << item_id
-      @game_state["container_states"][container_id.to_s]["removed_items"].uniq!
     end
 
     def turn_count

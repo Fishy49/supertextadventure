@@ -17,6 +17,11 @@ module ClassicGameTestHelper
     ClassicGame::Engine.execute(game: game, user: user, command_text: command_text)
   end
 
+  # Type several commands as player 1 and return the last answer.
+  def play(game, *commands)
+    commands.map { |text| execute_engine(game, FakeUser.new(1), text)[:response] }.last
+  end
+
   # Seed the PRNG for deterministic outcomes, then restore the previous seed.
   def with_deterministic_rand(seed = 42)
     old_seed = srand(seed)

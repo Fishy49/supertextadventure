@@ -63,9 +63,13 @@ module ClassicGame
       @game_state.dig("unlocked_exits", "#{room_id}_#{direction}") || false
     end
 
-    def unlock_exit(room_id, direction)
+    def unlock_exit(room_id, direction, once: false)
       @game_state["unlocked_exits"] ||= {}
-      @game_state["unlocked_exits"]["#{room_id}_#{direction}"] = true
+      @game_state["unlocked_exits"]["#{room_id}_#{direction}"] = once ? "once" : true
+    end
+
+    def relock_exit(room_id, direction)
+      @game_state["unlocked_exits"].delete_if { |key, value| key == "#{room_id}_#{direction}" && value == "once" }
     end
 
     def exit_revealed?(room_id, direction)

@@ -25,10 +25,6 @@ module ClassicGame
         yield Game.new(created_by: users(:owner).id, game_state: { "world_snapshot" => world.deep_dup })
       end
 
-      def play(game, *commands)
-        commands.map { |text| execute_engine(game, FakeUser.new(1), text)[:response] }.last
-      end
-
       test "closing a container does not refill it" do
         each_game do |game|
           play game, "open chest", "take gold", "close chest"

@@ -102,11 +102,17 @@ class Game < ApplicationRecord
     save!
   end
 
-  def unlock_exit(room_id, direction)
+  def unlock_exit(room_id, direction, once: false)
     self.game_state ||= {}
     game_state["unlocked_exits"] ||= {}
     exit_key = "#{room_id}_#{direction}"
-    game_state["unlocked_exits"][exit_key] = true
+    game_state["unlocked_exits"][exit_key] = once ? "once" : true
+    save!
+  end
+
+  # An exit unlocked for one passage locks again behind the player
+  def relock_exit(room_id, direction)
+    game_state["unlocked_exits"].delete_if { |key, value| key == "#{room_id}_#{direction}" && value == "once" }
     save!
   end
 

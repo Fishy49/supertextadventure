@@ -286,15 +286,13 @@ module ClassicGame
           return failure("You can't use that there.") unless use_item == item_id
 
           # Check if already unlocked
-          if exit_data["permanently_unlock"] && game.exit_unlocked?(player_state["current_room"], direction)
-            return failure("That won't do anything.")
-          end
+          return failure("That won't do anything.") if game.exit_unlocked?(player_state["current_room"], direction)
 
           # Unlock the exit
           on_unlock_msg = exit_data["on_unlock"] || "You use the #{item_def['name']}."
 
-          # Permanently unlock if specified
-          game.unlock_exit(player_state["current_room"], direction) if exit_data["permanently_unlock"]
+          # Without permanently_unlock the exit opens for one passage
+          game.unlock_exit(player_state["current_room"], direction, once: !exit_data["permanently_unlock"])
 
           # Consume item if specified
           if exit_data["consume_item"]

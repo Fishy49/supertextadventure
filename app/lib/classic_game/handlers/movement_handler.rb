@@ -23,35 +23,28 @@ module ClassicGame
 
       private
 
-        def handle_complex_exit(exit_data, direction = nil)
+        def handle_complex_exit(exit_data, direction)
           destination = exit_data["to"]
           requires = exit_data["requires"]
           requires_flag = exit_data["requires_flag"]
           locked_msg = exit_data["locked_msg"] || "That way is blocked."
-          exit_data["unlocked_msg"]
-          permanently_unlock = exit_data["permanently_unlock"]
           hidden = exit_data["hidden"]
 
           # Check if exit is hidden and not yet revealed
-          if hidden && direction && !game.exit_revealed?(player_state["current_room"], direction)
+          if hidden && !game.exit_revealed?(player_state["current_room"], direction)
             # Check if it should be auto-revealed by flag
             return failure("You can't go that way.") unless requires_flag && game.get_flag(requires_flag)
 
             game.reveal_exit(player_state["current_room"], direction)
           end
 
-          # Check if exit is permanently unlocked
-          if permanently_unlock && direction && game.exit_unlocked?(player_state["current_room"], direction)
-            # Already unlocked, can pass through
+          # An unlocked exit lets the player pass, whatever else locks it
+          if game.exit_unlocked?(player_state["current_room"], direction)
+            game.relock_exit(player_state["current_room"], direction)
             return move_to_room(destination)
           end
 
-          # Check if exit requires using an item on it (interactive unlocking)
-          use_item = exit_data["use_item"]
-          if use_item.present? && !(direction && game.exit_unlocked?(player_state["current_room"], direction))
-            # Exit requires interactive unlocking - check if it's been unlocked
-            return failure(locked_msg)
-          end
+          return failure(locked_msg) if exit_data["use_item"].present?
 
           # Check flag requirement
           return failure(locked_msg) if requires_flag && !game.get_flag(requires_flag)

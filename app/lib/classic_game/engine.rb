@@ -26,11 +26,10 @@ module ClassicGame
       private
 
         def execute_locked(game:, user:, command_text:)
-          # Check if we're waiting for restart confirmation
-          return handle_restart_confirmation(game, command_text) if game.game_state["pending_restart"]
+          ps = game.player_state(user.id)
+          return handle_restart_confirmation(game, user, command_text) if ps["confirming_restart"]
 
           command = CommandParser.parse(command_text)
-          ps = game.player_state(user.id)
 
           # A dead player can only restart (pending_restart on the player means dead)
           if ps["pending_restart"] && command[:verb] != :restart
@@ -172,7 +171,7 @@ module ClassicGame
           handler_class&.new(game: game, user_id: user_id)
         end
 
-        def handle_restart_confirmation(game, command_text)
+        def handle_restart_confirmation(game, user, command_text)
           response_text = command_text.strip.downcase
 
           if %w[yes y].include?(response_text)
@@ -216,8 +215,7 @@ module ClassicGame
             }
           elsif %w[no n].include?(response_text)
             # Cancel the restart
-            game.game_state.delete("pending_restart")
-            game.save!
+            game.update_player_state(user.id, game.player_state(user.id).except("confirming_restart"))
 
             {
               success: true,

@@ -64,5 +64,27 @@ module ClassicGame
 
       assert_includes execute_engine(game, user, "north")[:response], "Field"
     end
+
+    test "only the player who asked for a restart is asked to confirm it" do
+      world = build_world(rooms: { "hall" => { "name" => "Hall", "description" => "Dusty.", "exits" => {}, "items" => ["gem"] } },
+                          items: { "gem" => { "name" => "Gem" } })
+      game = build_game(world_data: world)
+      asker = FakeUser.new(1)
+      other = FakeUser.new(2)
+      execute_engine(game, other, "take gem")
+
+      execute_engine(game, asker, "restart")
+      assert_includes execute_engine(game, other, "look")[:response], "Hall"
+      assert_includes execute_engine(game, other, "yes")[:response], "I don't understand"
+      assert_equal ["gem"], game.player_state(2)["inventory"]
+
+      assert_equal "Please answer YES or NO.", execute_engine(game, asker, "look")[:response]
+      assert_includes execute_engine(game, asker, "no")[:response], "cancelled"
+      assert_includes execute_engine(game, asker, "look")[:response], "Hall"
+
+      execute_engine(game, asker, "restart")
+      assert_includes execute_engine(game, asker, "yes")[:response], "GAME RESTARTED"
+      assert_empty game.player_state(2)["inventory"]
+    end
   end
 end

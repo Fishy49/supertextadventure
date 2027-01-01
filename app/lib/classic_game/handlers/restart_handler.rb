@@ -8,15 +8,10 @@ module ClassicGame
       end
 
       def handle(_command)
-        # Set pending restart flag in game state
-        game.game_state["pending_restart"] = true
-        game.save!
+        # The flag is on the player, so only the one who asked can confirm
+        update_player_state(player_state.merge("confirming_restart" => true))
 
-        {
-          success: true,
-          response: "Restart? You will lose all progress! Continue? (YES/NO)",
-          state_changes: {}
-        }
+        success("Restart the game for everyone? All progress will be lost! Continue? (YES/NO)")
       end
     end
   end

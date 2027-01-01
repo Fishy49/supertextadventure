@@ -27,6 +27,18 @@ class ClassicGameWebTest < ActionDispatch::IntegrationTest
     assert(broadcasts.any? { |b| b["target"] == "game_user_#{seat.id}" && b.to_s.include?("(3/10)") })
   end
 
+  test "a player cannot confirm another player's restart" do
+    game = create_game
+    say game, "take rusty key"
+    say game, "restart"
+
+    game.game_users.create!(user: users(:player2), character_name: "Bob")
+    log_in_as users(:player2)
+    say game, "yes"
+
+    assert_equal ["rusty_key"], game.reload.player_state(users(:player1).id)["inventory"]
+  end
+
   private
 
     def create_game(**attributes)

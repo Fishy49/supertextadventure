@@ -179,7 +179,6 @@ World.find_or_create_by!(name: "The Forgotten Crypt") do |world|
           "ask about key" => "The key? It lies where knowledge was once kept..."
         },
         "accepts_item" => "coin",
-        "gives_item" => nil,
         "accept_message" => "The ghost examines the coin. 'Ah, a token of the old realm. I will let you pass, but be warned...'",
         "sets_flag" => "ghost_pacified"
       }

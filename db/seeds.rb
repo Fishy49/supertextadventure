@@ -1,15 +1,13 @@
 # frozen_string_literal: true
 
-# This file should contain all the record creation needed to seed the database with its default values.
-# The data can then be loaded with the bin/rails db:seed command (or created alongside the database with db:setup).
-#
-# Examples:
-#
-#   movies = Movie.create([{ name: "Star Wars" }, { name: "Lord of the Rings" }])
-#   Character.create(name: "Luke", movie: movies.first)
+# The worlds the app ships. Seeding again replaces them with what the files say.
+Rails.root.glob("games/*.json").each do |file|
+  data = JSON.parse(file.read)
+  World.find_or_initialize_by(name: data["meta"]["name"])
+       .update!(description: data["meta"]["description"], world_data: data)
+end
 
-# Load sample dungeon world
 load Rails.root.join("db/seeds/sample_dungeon.rb")
 
-# Load QA test world (used by /dev/game debug mode)
+# Used by /dev/game
 load Rails.root.join("db/seeds/feature_test_world.rb")

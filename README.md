@@ -91,6 +91,18 @@ can be reached and to find where a player can get stuck for good. Run
 Each shipped game in `games/` has a walkthrough script next to it that the test
 suite plays through, so a game that cannot be finished fails CI.
 
+### Getting a world file into the app
+
+```sh
+bin/rails db:seed
+```
+
+This is the one way a file in `games/` reaches the database. `bin/setup` does it
+for a new database; after adding or editing a file, or deploying one, run it
+again. The file then replaces the world of the same name, so change a shipped
+world in its file, not on the Worlds page. Games already being played keep
+their own copy until someone types RESTART.
+
 ## Website and Docs
 
 The public site and the Classic Game Engine documentation live in `site/` and

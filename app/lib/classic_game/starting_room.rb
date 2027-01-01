@@ -18,7 +18,9 @@ module ClassicGame
       lines.concat(listing("Present", room_state["npcs"], world["npcs"]))
       lines.concat(listing("Creatures", room_state["creatures"], world["creatures"]))
 
-      exits = room_def["exits"] || {}
+      exits = (room_def["exits"] || {}).reject do |direction, exit_def|
+        exit_def.is_a?(Hash) && exit_def["hidden"] && !game.exit_revealed?(starting_room_id, direction)
+      end
       lines.push("", "Exits: #{exits.keys.map { |k| k.to_s.upcase }.join(', ')}") if exits.any?
       lines.push("", "Type HELP for available commands.")
       lines.join("\n")

@@ -189,28 +189,9 @@ module ClassicGame
                            "npc_movement" => {}
                          })
 
-            # Generate fresh starting room description
-            starting_room_id = game.world_snapshot.dig("meta",
-                                                       "starting_room") || game.world_snapshot["rooms"]&.keys&.first
-            room_def = game.world_snapshot.dig("rooms", starting_room_id)
-
-            lines = []
-            lines << "=== GAME RESTARTED ==="
-            lines << ""
-            lines << "=== #{room_def['name']} ==="
-            lines << ""
-            lines << room_def["description"]
-
-            # List exits
-            exits = room_def["exits"] || {}
-            if exits.any?
-              lines << ""
-              lines << "Exits: #{exits.keys.map { |k| k.to_s.upcase }.join(', ')}"
-            end
-
             {
               success: true,
-              response: lines.join("\n"),
+              response: "=== GAME RESTARTED ===\n\n#{StartingRoom.describe(game)}",
               state_changes: { full_reset: true }
             }
           elsif %w[no n].include?(response_text)

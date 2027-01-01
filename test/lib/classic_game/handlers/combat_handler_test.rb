@@ -204,7 +204,7 @@ class CombatHandlerTest < ActiveSupport::TestCase
 
     def handle(game, input)
       command = ClassicGame::CommandParser.parse(input)
-      ClassicGame::Handlers::CombatHandler.new(game: game, user_id: USER_ID).handle(command)
+      ClassicGame::Handlers::CombatHandler.new(state: game, player_id: USER_ID).handle(command)
     end
 
     def in_combat_game(creature_id:, creature_health:, world: nil, player_health: 10, inventory: [])

@@ -2,14 +2,14 @@
 
 module ClassicGame
   class BaseHandler
-    attr_reader :game, :user_id
+    attr_reader :state, :player_id
 
-    def initialize(game:, user_id:)
-      @game = game
-      @user_id = user_id
+    def initialize(state:, player_id:)
+      @state = state
+      @player_id = player_id
     end
 
-    delegate :world_snapshot, to: :game
+    delegate :world, to: :state
 
     def handle(command)
       raise NotImplementedError, "Subclasses must implement #handle"
@@ -19,28 +19,28 @@ module ClassicGame
 
       # Get current player state
       def player_state
-        @player_state ||= game.player_state(user_id)
+        @player_state ||= state.player_state(player_id)
       end
 
       # Update player state
       def update_player_state(new_state)
-        game.update_player_state(user_id, new_state)
+        state.update_player_state(player_id, new_state)
         @player_state = new_state
       end
 
       # Get current room definition from world snapshot
       def current_room_def
-        world_snapshot.dig("rooms", player_state["current_room"])
+        world.dig("rooms", player_state["current_room"])
       end
 
       # Get current room state (items/npcs present)
       def current_room_state
-        @current_room_state ||= game.room_state(player_state["current_room"])
+        @current_room_state ||= state.room_state(player_state["current_room"])
       end
 
       # Update room state
       def update_room_state(room_id, new_state)
-        game.update_room_state(room_id, new_state)
+        state.update_room_state(room_id, new_state)
         @current_room_state = new_state if room_id == player_state["current_room"]
       end
 
@@ -76,7 +76,7 @@ module ClassicGame
 
       # Find an item in reach by ID or name, or only among the given item IDs
       def find_item(name_or_id, among: reachable_items)
-        find_thing(name_or_id, among, world_snapshot["items"])
+        find_thing(name_or_id, among, world["items"])
       end
 
       def find_carried_item(name_or_id)
@@ -85,11 +85,11 @@ module ClassicGame
 
       # NPCs and creatures are only ever looked for in the current room
       def find_npc(name_or_id)
-        find_thing(name_or_id, current_room_state["npcs"], world_snapshot["npcs"])
+        find_thing(name_or_id, current_room_state["npcs"], world["npcs"])
       end
 
       def find_creature(name_or_id)
-        find_thing(name_or_id, current_room_state["creatures"], world_snapshot["creatures"])
+        find_thing(name_or_id, current_room_state["creatures"], world["creatures"])
       end
 
       def find_thing(name_or_id, ids, definitions)
@@ -113,12 +113,12 @@ module ClassicGame
 
       # Get all items inside a container recursively
       def get_all_items_in_container(container_id)
-        container_def = world_snapshot.dig("items", container_id)
+        container_def = world.dig("items", container_id)
         return [] unless container_def&.dig("is_container")
-        return [] unless game.container_open?(container_id)
+        return [] unless state.container_open?(container_id)
 
         result = []
-        contents = game.container_contents(container_id)
+        contents = state.container_contents(container_id)
 
         contents.each do |item_id|
           result << item_id
@@ -130,7 +130,7 @@ module ClassicGame
       end
 
       def without_one(item_ids, item_id)
-        Containers.without_one(item_ids || [], item_id)
+        State.without_one(item_ids || [], item_id)
       end
 
       def use_up(item_id)
@@ -143,7 +143,7 @@ module ClassicGame
       def take_away(item_id)
         unless current_room_state["items"]&.include?(item_id)
           container_id = find_item_container(item_id)
-          return container_id && game.remove_from_container(container_id, item_id)
+          return container_id && state.remove_from_container(container_id, item_id)
         end
 
         new_room_state = current_room_state.merge("modified" => true)
@@ -153,8 +153,8 @@ module ClassicGame
 
       def find_item_container(item_id)
         reachable_items.find do |id|
-          world_snapshot.dig("items", id, "is_container") && game.container_open?(id) &&
-            game.container_contents(id).include?(item_id)
+          world.dig("items", id, "is_container") && state.container_open?(id) &&
+            state.container_contents(id).include?(item_id)
         end
       end
 
@@ -182,7 +182,7 @@ module ClassicGame
       def get_weapon_damage(inventory)
         max_damage = 0
         inventory.each do |item_id|
-          item_def = world_snapshot.dig("items", item_id)
+          item_def = world.dig("items", item_id)
           next unless item_def
 
           weapon_damage = item_def["weapon_damage"] || 0
@@ -195,7 +195,7 @@ module ClassicGame
       def get_defense_bonus(inventory)
         total_defense = 0
         inventory.each do |item_id|
-          item_def = world_snapshot.dig("items", item_id)
+          item_def = world.dig("items", item_id)
           next unless item_def
 
           defense_bonus = item_def["defense_bonus"] || 0
@@ -211,36 +211,28 @@ module ClassicGame
 
       # Execute directives from a dice roll branch (on_success or on_failure)
       def execute_roll_directives(branch, room_id)
-        game.set_flag(branch["sets_flag"], true) if branch["sets_flag"]
+        state.set_flag(branch["sets_flag"], true) if branch["sets_flag"]
 
         if branch["unlocks_dialogue"]
           topic = branch["unlocks_dialogue"]["topic"]
-          game.set_flag("dialogue_unlocked_#{topic}", true)
+          state.set_flag("dialogue_unlocked_#{topic}", true)
         end
 
         return unless branch["unlocks_exit"]
 
         direction = branch["unlocks_exit"]["direction"]
         exit_room = branch["unlocks_exit"]["room"] || room_id
-        game.unlock_exit(exit_room, direction)
+        state.unlock_exit(exit_room, direction)
       end
 
       # Success response
-      def success(message, state_changes: {})
-        {
-          success: true,
-          response: message,
-          state_changes: state_changes
-        }
+      def success(message)
+        { success: true, response: message }
       end
 
       # Failure response
       def failure(message)
-        {
-          success: false,
-          response: message,
-          state_changes: {}
-        }
+        { success: false, response: message }
       end
   end
 end

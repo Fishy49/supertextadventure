@@ -29,7 +29,7 @@ module ClassicGame
 
         # Another player can kill the creature first
         def end_fight_without_creature
-          name = world_snapshot.dig("creatures", player_state.dig("combat", "creature_id"), "name") || "creature"
+          name = world.dig("creatures", player_state.dig("combat", "creature_id"), "name") || "creature"
           update_player_state(player_state.merge("combat" => nil))
           success("The #{name} is gone. The fight is over.")
         end
@@ -37,7 +37,7 @@ module ClassicGame
         def handle_attack_in_combat
           combat = player_state["combat"]
           creature_id = combat["creature_id"]
-          creature_def = world_snapshot.dig("creatures", creature_id)
+          creature_def = world.dig("creatures", creature_id)
 
           # Calculate player damage
           player_damage = calculate_player_damage(creature_def)
@@ -83,7 +83,7 @@ module ClassicGame
         def handle_defend
           combat = player_state["combat"]
           creature_id = combat["creature_id"]
-          creature_def = world_snapshot.dig("creatures", creature_id)
+          creature_def = world.dig("creatures", creature_id)
 
           # Set defending flag
           combat["defending"] = true
@@ -123,10 +123,10 @@ module ClassicGame
         def handle_flee
           combat = player_state["combat"]
           creature_id = combat["creature_id"]
-          creature_def = world_snapshot.dig("creatures", creature_id)
+          creature_def = world.dig("creatures", creature_id)
 
           # 50% chance to flee
-          if rand(1..100) > 50
+          if state.rand(1..100) > 50
             # Failed to flee - creature gets free attack
             creature_damage = calculate_creature_damage(creature_def, defending: false)
 
@@ -180,7 +180,7 @@ module ClassicGame
 
           combat = player_state["combat"]
           creature_id = combat["creature_id"]
-          creature_def = world_snapshot.dig("creatures", creature_id)
+          creature_def = world.dig("creatures", creature_id)
 
           lines = []
 
@@ -234,7 +234,7 @@ module ClassicGame
         def calculate_player_damage(creature_def)
           base_attack = 5
           weapon_damage = get_weapon_damage(player_state["inventory"] || [])
-          randomness = rand(-2..2)
+          randomness = state.rand(-2..2)
           creature_defense = creature_def["defense"] || 0
 
           total_attack = base_attack + weapon_damage + randomness
@@ -246,7 +246,7 @@ module ClassicGame
 
         def calculate_creature_damage(creature_def, defending:)
           creature_attack = creature_def["attack"] || 5
-          randomness = rand(-2..2)
+          randomness = state.rand(-2..2)
           player_defense = get_defense_bonus(player_state["inventory"] || [])
 
           # Add +3 defense bonus if defending
@@ -275,7 +275,7 @@ module ClassicGame
             update_room_state(player_state["current_room"], new_room_state)
 
             loot_names = loot.map do |item_id|
-              world_snapshot.dig("items", item_id, "name") || item_id
+              world.dig("items", item_id, "name") || item_id
             end
             lines << "The creature drops: #{loot_names.join(', ')}"
           end
@@ -294,17 +294,17 @@ module ClassicGame
           # Set defeat flag if specified
           if creature_def["sets_flag_on_defeat"]
             flag_name = creature_def["sets_flag_on_defeat"]
-            game.set_flag(flag_name, true)
+            state.set_flag(flag_name, true)
 
             # Auto-reveal any hidden exits now unlocked by this flag
             room_id = player_state["current_room"]
-            room_def = world_snapshot.dig("rooms", room_id)
+            room_def = world.dig("rooms", room_id)
             (room_def["exits"] || {}).each do |direction, exit_data|
               next unless exit_data.is_a?(Hash) && exit_data["hidden"]
-              next if game.exit_revealed?(room_id, direction.to_s)
+              next if state.exit_revealed?(room_id, direction.to_s)
               next unless exit_data["requires_flag"] == flag_name
 
-              game.reveal_exit(room_id, direction.to_s)
+              state.reveal_exit(room_id, direction.to_s)
               lines << "" << (exit_data["reveal_msg"] || "A new passage has been revealed to the #{direction}.")
             end
           end
@@ -333,7 +333,7 @@ module ClassicGame
           # For non-combat commands that should work during combat
           case command[:verb]
           when :inventory, :examine, :look
-            ClassicGame::Handlers::ExamineHandler.new(game: game, user_id: user_id).handle(command)
+            Handlers::ExamineHandler.new(state: state, player_id: player_id).handle(command)
           else
             failure("You can't do that during combat!")
           end

@@ -28,22 +28,21 @@ class ClassicCommandJob < ApplicationJob
       end
     end
 
+    # The engine plays the command on a copy of the state, and the result is saved once.
     def play(game, message)
-      # Execute the command through the classic game engine
       user = message.game_user&.user || User.find(game.created_by)
-      result = ClassicGame::Engine.execute(
-        game: game,
-        user: user,
-        command_text: message.content
-      )
+      result = ClassicGame::Engine.execute(state: game.state, player_id: user.id, command_text: message.content,
+                                           latest_world: game.world.world_data)
+      game.update!(game_state: result[:state].data)
+      game.clear_log if result[:restarted]
 
       broadcast_dice_roll(game, message, result)
       sync_classic_sidebar(game, user, message.game_user)
 
       # The answer is for the player who typed the command; a restart is for everyone.
       # No game_user_id, so it reads as the narrator.
-      everyone = result.dig(:state_changes, :full_reset)
-      Message.create!(game: game, content: result[:response], visible_to_user_ids: everyone ? nil : [user.id])
+      Message.create!(game: game, content: result[:response],
+                      visible_to_user_ids: result[:restarted] ? nil : [user.id])
     end
 
     def broadcast_dice_roll(game, message, result)
@@ -61,11 +60,10 @@ class ClassicCommandJob < ApplicationJob
     def sync_classic_sidebar(game, user, game_user)
       return unless game_user && game.classic?
 
-      player_state = game.player_state(user.id)
-      new_health = player_state["health"]
+      new_health = game.state.player_state(user.id)["health"]
 
       # Sync health without callbacks - the engine already reports health in output
-      if new_health && new_health != game_user.current_health
+      if new_health != game_user.current_health
         game_user.update_columns(current_health: new_health) # rubocop:disable Rails/SkipsModelValidations
         game_user.reload
       end

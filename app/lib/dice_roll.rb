@@ -5,16 +5,16 @@ class DiceRoll
   DRAWN_DICE = %w[4 6 8 10 12 20 100].freeze
   attr_accessor :result_dice, :modifiers
 
-  def initialize(argument_string)
+  def initialize(argument_string, random: Random)
     arguments = argument_string.scan(/\b(\d{1,2}d\d{1,3})\b|([-+]\d{1,2})/)
     dice_strings = arguments.filter_map(&:first)
     modifiers = arguments.filter_map(&:last)
 
     @modifiers = modifiers.presence || []
-    @result_dice = parse_dice_strings(dice_strings)
+    @result_dice = roll_dice(dice_strings, random)
   end
 
-  def parse_dice_strings(dice_strings)
+  def roll_dice(dice_strings, random)
     rolls = []
 
     dice_strings.each do |dice_string|
@@ -29,7 +29,7 @@ class DiceRoll
     results = []
     rolls.each do |roll|
       roll.first.to_i.times do
-        results << [rand(1..roll.last.to_i), roll.last]
+        results << [random.rand(1..roll.last.to_i), roll.last]
       end
     end
 

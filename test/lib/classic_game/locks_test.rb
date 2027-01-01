@@ -22,7 +22,7 @@ module ClassicGame
       game = game_with_exit(LOCKED.merge("use_item" => "key", "consume_item" => true), inventory: %w[key])
 
       play game, "use key on gate"
-      game.update_player_state(1, player_state_in("hall", inventory: ["key"]))
+      put_player(game, player_state_in("hall", inventory: ["key"]))
 
       assert_equal "That won't do anything.", play(game, "use key on gate")
       assert_equal ["key"], game.player_state(1)["inventory"]

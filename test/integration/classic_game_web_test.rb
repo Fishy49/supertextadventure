@@ -20,7 +20,9 @@ class ClassicGameWebTest < ActionDispatch::IntegrationTest
   test "the sidebar of a host who plays shows their new health" do
     game = create_game
     seat = game.game_user(users(:player1))
-    game.update_player_state(seat.user_id, game.player_state(seat.user_id).merge("health" => 3))
+    state = game.state
+    state.player_state(seat.user_id)["health"] = 3
+    game.update!(game_state: state.data)
 
     broadcasts = capture_turbo_stream_broadcasts([game, :host_players]) { say game, "look" }
 
@@ -36,7 +38,7 @@ class ClassicGameWebTest < ActionDispatch::IntegrationTest
     log_in_as users(:player2)
     say game, "yes"
 
-    assert_equal ["rusty_key"], game.reload.player_state(users(:player1).id)["inventory"]
+    assert_equal ["rusty_key"], game.reload.state.player_state(users(:player1).id)["inventory"]
   end
 
   test "the engine's answer is only shown to the player who typed the command" do

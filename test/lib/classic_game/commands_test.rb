@@ -50,7 +50,7 @@ module ClassicGame
     end
 
     test "a container cannot go inside itself" do
-      @game.update_player_state(1, player_state_in("yard", inventory: ["bag"]))
+      put_player(@game, player_state_in("yard", inventory: ["bag"]))
 
       assert_equal "You can't put anything in that.", play(@game, "put bag in bag")
     end

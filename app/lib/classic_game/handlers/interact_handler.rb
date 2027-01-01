@@ -58,7 +58,7 @@ module ClassicGame
           response = dialogue["greeting"] || dialogue["default"] || "#{npc_def['name']} nods at you."
 
           # Set flag if specified on greeting
-          game.set_flag(dialogue["sets_flag"], true) if dialogue["sets_flag"]
+          state.set_flag(dialogue["sets_flag"], true) if dialogue["sets_flag"]
 
           success("#{npc_def['name']} says: \"#{response}\"")
         end
@@ -77,7 +77,7 @@ module ClassicGame
           end
 
           # Check flag requirement
-          if topic["requires_flag"] && !game.get_flag(topic["requires_flag"])
+          if topic["requires_flag"] && !state.get_flag(topic["requires_flag"])
             locked_response = topic["locked_text"] || dialogue["default"] || "I wouldn't know anything about that."
             return success("#{npc_def['name']} says: \"#{locked_response}\"")
           end
@@ -89,12 +89,12 @@ module ClassicGame
           end
 
           # Set flag if specified
-          game.set_flag(topic["sets_flag"], true) if topic["sets_flag"]
+          state.set_flag(topic["sets_flag"], true) if topic["sets_flag"]
 
           # Unlock subtopics via leads_to
           if topic["leads_to"].present?
             Array(topic["leads_to"]).each do |subtopic_id|
-              game.set_flag("dialogue_unlocked_#{npc_id}_#{subtopic_id}", true)
+              state.set_flag("dialogue_unlocked_#{npc_id}_#{subtopic_id}", true)
             end
           end
 
@@ -127,9 +127,9 @@ module ClassicGame
         end
 
         def topic_locked_by_leads_to?(npc_id, topic_id, topics)
-          return false if game.get_flag("dialogue_unlocked_#{npc_id}_#{topic_id}")
+          return false if state.get_flag("dialogue_unlocked_#{npc_id}_#{topic_id}")
           # Set by dice rolls, and in games saved before the flag named the NPC
-          return false if game.get_flag("dialogue_unlocked_#{topic_id}")
+          return false if state.get_flag("dialogue_unlocked_#{topic_id}")
 
           topics_behind_others(topics).include?(topic_id)
         end
@@ -181,11 +181,11 @@ module ClassicGame
             update_player_state(new_player_state)
 
             # Set quest flag if specified
-            game.set_flag(npc_def["sets_flag"], true) if npc_def["sets_flag"]
+            state.set_flag(npc_def["sets_flag"], true) if npc_def["sets_flag"]
 
             message = accept_message || "#{npc_def['name']} accepts the #{item_def['name']}."
             if gives_item
-              reward_name = world_snapshot.dig("items", gives_item, "name") || gives_item
+              reward_name = world.dig("items", gives_item, "name") || gives_item
               message += " In return, #{npc_def['name']} gives you a #{reward_name}."
             end
 
@@ -213,7 +213,7 @@ module ClassicGame
 
           # Initialize player health if not set
           new_player_state = player_state.dup
-          starting_health = game.starting_hp || 10
+          starting_health = state.data["starting_hp"]
           new_player_state["health"] ||= starting_health
           new_player_state["max_health"] ||= starting_health
 
@@ -228,8 +228,8 @@ module ClassicGame
           }
 
           # Roll initiative
-          player_roll = rand(1..20)
-          creature_roll = rand(1..20)
+          player_roll = state.rand(1..20)
+          creature_roll = state.rand(1..20)
           combat["turn_order"] = player_roll >= creature_roll ? "player" : "creature"
 
           # Build response
@@ -247,7 +247,7 @@ module ClassicGame
           else
             # Creature attacks first
             creature_attack = creature_def["attack"] || 5
-            randomness = rand(-2..2)
+            randomness = state.rand(-2..2)
             player_defense = get_defense_bonus(new_player_state["inventory"] || [])
 
             total_attack = creature_attack + randomness

@@ -42,7 +42,7 @@ module ClassicGame
       assert_equal "Iron sparks.", play(@game, "use key")
       assert_includes play(@game, "give key to guard"), "accepts the Iron Key"
 
-      @game.update_player_state(1, player_state_in("gate", inventory: ["iron_key"]))
+      put_player(@game, player_state_in("gate", inventory: ["iron_key"]))
       assert_equal "You drop the Iron Key.", play(@game, "drop key")
     end
 

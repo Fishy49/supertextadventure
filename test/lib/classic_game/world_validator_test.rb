@@ -81,14 +81,14 @@ module ClassicGame
       assert_empty WorldValidator.new(JSON.generate(minimal_world)).errors
     end
 
-    test "engine validate_world_data keeps returning messages" do
+    test "messages are the errors as plain sentences" do
       world = minimal_world
       world["rooms"]["start"]["items"] = ["pick"]
       world["items"] = { "pick" => { "name" => "Pick", "description" => "A pick.",
                                      "dice_roll" => { "dc" => 10, "on_success" => { "message" => "ok" } } } }
-      messages = Engine.validate_world_data(world)
+      messages = WorldValidator.new(world).messages
       assert_includes messages, "Item 'pick' has a dice_roll missing on_success or on_failure."
-      assert_empty Engine.validate_world_data(minimal_world)
+      assert_empty WorldValidator.new(minimal_world).messages
     end
 
     test "World refuses to save an invalid world and reports why" do

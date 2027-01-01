@@ -3,8 +3,8 @@
 	<% if game_user.game.enable_hp? %>
 		<span class="font-medium text-sm nowr">(<%= game_user.current_health %>/<%= game_user.max_health %>)</span><br>
 		<% if game_user.game.classic? %>
-			<% room_id = game_user.game.player_state(game_user.user_id)["current_room"] %>
-			<% room_name = game_user.game.world_snapshot.dig("rooms", room_id, "name") %>
+			<% state = game_user.game.state %>
+			<% room_name = state.world.dig("rooms", state.player_state(game_user.user_id)["current_room"], "name") %>
 			<% if room_name %>
 				<span class="text-xs ml-10 opacity-70"><%= room_name %></span><br>
 			<% end %>

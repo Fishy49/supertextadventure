@@ -38,7 +38,7 @@ module ClassicGame
 
         def take_all
           items = (current_room_state["items"] || []).select do |id|
-            world_snapshot.dig("items", id)&.fetch("takeable", true)
+            world.dig("items", id)&.fetch("takeable", true)
           end
           return failure("There is nothing here to take.") if items.empty?
 
@@ -111,7 +111,7 @@ module ClassicGame
 
         # What the player carries, or a fixed thing in the room such as a lever
         def find_usable_item(name_or_id)
-          fixed = items_in_room.select { |id| world_snapshot.dig("items", id, "takeable") == false }
+          fixed = items_in_room.select { |id| world.dig("items", id, "takeable") == false }
           find_item(name_or_id, among: (player_state["inventory"] || []) + fixed)
         end
 
@@ -121,7 +121,7 @@ module ClassicGame
             return failure("You can't use that there.") unless unlock_target?(use_action, modifier)
           end
 
-          game.set_flag(use_action["sets_flag"], true) if use_action["sets_flag"]
+          state.set_flag(use_action["sets_flag"], true) if use_action["sets_flag"]
           success(use_action["success_msg"] || "You use the #{item_def['name']}.")
         end
 
@@ -142,8 +142,8 @@ module ClassicGame
         end
 
         def all_locks
-          exits = world_snapshot["rooms"].values.flat_map { |room| (room["exits"] || {}).values }
-          exits + (world_snapshot["items"] || {}).values
+          exits = world["rooms"].values.flat_map { |room| (room["exits"] || {}).values }
+          exits + (world["items"] || {}).values
         end
 
         def exit_here(direction)
@@ -176,7 +176,7 @@ module ClassicGame
 
           # Prevent re-triggering a roll whose success flag is already set
           success_flag = roll_data.dig("on_success", "sets_flag")
-          if success_flag && game.get_flag(success_flag)
+          if success_flag && state.get_flag(success_flag)
             completed_msg = roll_data["completed_message"] || "Nothing happens."
             return success(completed_msg)
           end
@@ -199,12 +199,12 @@ module ClassicGame
           return failure("Nothing happens.") unless exit_data
 
           # Check if already revealed
-          if game.exit_revealed?(player_state["current_room"], direction)
+          if state.exit_revealed?(player_state["current_room"], direction)
             return failure("You've already discovered that.")
           end
 
           # Reveal the exit
-          game.reveal_exit(player_state["current_room"], direction)
+          state.reveal_exit(player_state["current_room"], direction)
 
           success(message)
         end
@@ -228,19 +228,19 @@ module ClassicGame
           return failure("You can't use that there.") unless use_item == item_id
 
           # Check if already unlocked
-          return failure("That won't do anything.") if game.exit_unlocked?(player_state["current_room"], direction)
+          return failure("That won't do anything.") if state.exit_unlocked?(player_state["current_room"], direction)
 
           # Unlock the exit
           on_unlock_msg = exit_data["on_unlock"] || "You use the #{item_def['name']}."
 
           # Without permanently_unlock the exit opens for one passage
-          game.unlock_exit(player_state["current_room"], direction, once: !exit_data["permanently_unlock"])
+          state.unlock_exit(player_state["current_room"], direction, once: !exit_data["permanently_unlock"])
 
           # Consume item if specified
           use_up(item_id) if exit_data["consume_item"]
 
           # Set flag if specified
-          game.set_flag(exit_data["sets_flag"], true) if exit_data["sets_flag"]
+          state.set_flag(exit_data["sets_flag"], true) if exit_data["sets_flag"]
 
           success(on_unlock_msg)
         end

@@ -21,7 +21,7 @@ module ClassicGame
           dice_notation = roll_spec["dice"] || "1d20"
 
           # Roll the dice
-          result = DiceRoll.new(dice_notation)
+          result = DiceRoll.new(dice_notation, random: state)
           rolled = result.total
 
           # Determine outcome

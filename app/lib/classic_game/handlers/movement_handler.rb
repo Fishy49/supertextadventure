@@ -31,23 +31,23 @@ module ClassicGame
           hidden = exit_data["hidden"]
 
           # Check if exit is hidden and not yet revealed
-          if hidden && !game.exit_revealed?(player_state["current_room"], direction)
+          if hidden && !state.exit_revealed?(player_state["current_room"], direction)
             # Check if it should be auto-revealed by flag
-            return failure("You can't go that way.") unless requires_flag && game.get_flag(requires_flag)
+            return failure("You can't go that way.") unless requires_flag && state.get_flag(requires_flag)
 
-            game.reveal_exit(player_state["current_room"], direction)
+            state.reveal_exit(player_state["current_room"], direction)
           end
 
           # An unlocked exit lets the player pass, whatever else locks it
-          if game.exit_unlocked?(player_state["current_room"], direction)
-            game.relock_exit(player_state["current_room"], direction)
+          if state.exit_unlocked?(player_state["current_room"], direction)
+            state.relock_exit(player_state["current_room"], direction)
             return move_to_room(destination)
           end
 
           return failure(locked_msg) if exit_data["use_item"].present?
 
           # Check flag requirement
-          return failure(locked_msg) if requires_flag && !game.get_flag(requires_flag)
+          return failure(locked_msg) if requires_flag && !state.get_flag(requires_flag)
 
           # Check inventory requirement
           return failure(locked_msg) if requires && !item?(requires)
@@ -57,7 +57,7 @@ module ClassicGame
         end
 
         def move_to_room(room_id)
-          new_room_def = world_snapshot.dig("rooms", room_id)
+          new_room_def = world.dig("rooms", room_id)
           return failure("Error: Room '#{room_id}' not found.") unless new_room_def
 
           first_visit = !player_state["visited_rooms"]&.include?(room_id)
@@ -76,7 +76,7 @@ module ClassicGame
           # Generate room description
           description = generate_room_description(room_id, new_room_def, first_visit)
 
-          success(description, state_changes: { moved: true, room: room_id })
+          success(description)
         end
 
         def generate_room_description(room_id, room_def, first_visit)
@@ -99,11 +99,11 @@ module ClassicGame
           end
 
           # List visible items
-          room_state = game.room_state(room_id)
+          room_state = state.room_state(room_id)
           visible_items = room_state["items"] || []
           if visible_items.any?
             lines << ""
-            item_names = visible_items.map { |item_id| world_snapshot.dig("items", item_id, "name") || item_id }
+            item_names = visible_items.map { |item_id| world.dig("items", item_id, "name") || item_id }
             lines << "You see: #{item_names.join(', ')}"
           end
 
@@ -111,7 +111,7 @@ module ClassicGame
           npcs = room_state["npcs"] || []
           if npcs.any?
             lines << ""
-            npc_names = npcs.map { |npc_id| world_snapshot.dig("npcs", npc_id, "name") || npc_id }
+            npc_names = npcs.map { |npc_id| world.dig("npcs", npc_id, "name") || npc_id }
             lines << "Present: #{npc_names.join(', ')}"
           end
 
@@ -120,7 +120,7 @@ module ClassicGame
           if creatures.any?
             lines << ""
             creature_names = creatures.map do |creature_id|
-              world_snapshot.dig("creatures", creature_id, "name") || creature_id
+              world.dig("creatures", creature_id, "name") || creature_id
             end
             lines << "Creatures: #{creature_names.join(', ')}"
           end
@@ -130,7 +130,7 @@ module ClassicGame
           visible_exits = exits.select do |direction, exit_data|
             if exit_data.is_a?(Hash) && exit_data["hidden"]
               # Check if revealed
-              game.exit_revealed?(room_id, direction.to_s)
+              state.exit_revealed?(room_id, direction.to_s)
             else
               true
             end
@@ -145,12 +145,13 @@ module ClassicGame
               next unless exit_data.is_a?(Hash)
 
               # Show reveal_msg for revealed hidden exits
-              if exit_data["hidden"] && exit_data["reveal_msg"].present? && game.exit_revealed?(room_id, direction.to_s)
+              if exit_data["hidden"] && exit_data["reveal_msg"].present? && state.exit_revealed?(room_id,
+                                                                                                 direction.to_s)
                 exit_descriptions << exit_data["reveal_msg"]
               end
 
               # Show unlocked_msg for unlocked exits
-              if exit_data["unlocked_msg"].present? && game.exit_unlocked?(room_id, direction.to_s)
+              if exit_data["unlocked_msg"].present? && state.exit_unlocked?(room_id, direction.to_s)
                 exit_descriptions << exit_data["unlocked_msg"]
               end
             end

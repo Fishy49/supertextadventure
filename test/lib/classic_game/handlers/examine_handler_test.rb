@@ -30,7 +30,7 @@ class ExamineHandlerTest < ActiveSupport::TestCase
 
   test "inventory command returns sidebar redirect message and does not list items" do
     command = ClassicGame::CommandParser.parse("inventory")
-    result = ClassicGame::Handlers::ExamineHandler.new(game: @game, user_id: USER_ID).handle(command)
+    result = ClassicGame::Handlers::ExamineHandler.new(state: @game, player_id: USER_ID).handle(command)
 
     assert result[:success]
     assert_equal "Thine inventory is innith thine sidebar!", result[:response]
@@ -40,7 +40,7 @@ class ExamineHandlerTest < ActiveSupport::TestCase
 
   test "inv alias returns sidebar redirect message" do
     command = ClassicGame::CommandParser.parse("inv")
-    result = ClassicGame::Handlers::ExamineHandler.new(game: @game, user_id: USER_ID).handle(command)
+    result = ClassicGame::Handlers::ExamineHandler.new(state: @game, player_id: USER_ID).handle(command)
 
     assert result[:success]
     assert_equal "Thine inventory is innith thine sidebar!", result[:response]
@@ -48,7 +48,7 @@ class ExamineHandlerTest < ActiveSupport::TestCase
 
   test "i alias returns sidebar redirect message" do
     command = ClassicGame::CommandParser.parse("i")
-    result = ClassicGame::Handlers::ExamineHandler.new(game: @game, user_id: USER_ID).handle(command)
+    result = ClassicGame::Handlers::ExamineHandler.new(state: @game, player_id: USER_ID).handle(command)
 
     assert result[:success]
     assert_equal "Thine inventory is innith thine sidebar!", result[:response]
@@ -57,7 +57,7 @@ class ExamineHandlerTest < ActiveSupport::TestCase
   test "inventory command with empty inventory returns sidebar redirect message" do
     game = build_game(world_data: @world, player_id: USER_ID)
     command = ClassicGame::CommandParser.parse("inventory")
-    result = ClassicGame::Handlers::ExamineHandler.new(game: game, user_id: USER_ID).handle(command)
+    result = ClassicGame::Handlers::ExamineHandler.new(state: game, player_id: USER_ID).handle(command)
 
     assert result[:success]
     assert_equal "Thine inventory is innith thine sidebar!", result[:response]

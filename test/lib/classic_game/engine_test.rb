@@ -116,7 +116,7 @@ module ClassicGame
 
     test "a patrolling creature stays while anyone is fighting it" do
       game = two_players_fighting_a_rat
-      game.update_player_state(1, player_state_in("cellar"))
+      put_player(game, player_state_in("cellar"))
 
       3.times { execute_engine(game, FakeUser.new(1), "look") }
 
@@ -135,7 +135,7 @@ module ClassicGame
         )
         fight = { "active" => true, "creature_id" => "rat", "creature_health" => 1, "round_number" => 1 }
         game = build_game(world_data: world)
-        [1, 2].each { |id| game.update_player_state(id, player_state_in("cellar", combat: fight.dup)) }
+        [1, 2].each { |id| put_player(game, player_state_in("cellar", combat: fight.dup), id: id) }
         game
       end
   end

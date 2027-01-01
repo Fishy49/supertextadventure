@@ -2,32 +2,21 @@
 
 # Helpers for testing ClassicGame handlers without hitting the database.
 module ClassicGameTestHelper
-  # The engine's in-memory game, promoted from this file into the app so the
-  # CLI can play worlds through it. Kept under its old name here.
-  FakeGame = ClassicGame::HeadlessGame
-
   FakeUser = Struct.new(:id)
 
   # ─── Engine helper ─────────────────────────────────────────────────────────
 
-  # Route a command through the full Engine (handles pending rolls, aggro checks,
-  # restart confirmation, and handler dispatch). Accepts any object that responds
-  # to #id - use FakeUser.new(some_id) as the user argument.
+  # Route a command through the full Engine and carry the new state over into
+  # game. The user can be anything that responds to #id.
   def execute_engine(game, user, command_text)
-    ClassicGame::Engine.execute(game: game, user: user, command_text: command_text)
+    result = ClassicGame::Engine.execute(state: game, player_id: user.id, command_text: command_text)
+    game.data.replace(result[:state].data)
+    result
   end
 
   # Type several commands as player 1 and return the last answer.
   def play(game, *commands)
     commands.map { |text| execute_engine(game, FakeUser.new(1), text)[:response] }.last
-  end
-
-  # Seed the PRNG for deterministic outcomes, then restore the previous seed.
-  def with_deterministic_rand(seed = 42)
-    old_seed = srand(seed)
-    yield
-  ensure
-    srand(old_seed)
   end
 
   # ─── Builders ──────────────────────────────────────────────────────────────
@@ -42,12 +31,16 @@ module ClassicGameTestHelper
     }
   end
 
-  # Returns a FakeGame pre-populated with optional player/room state overrides.
-  def build_game(world_data:, player_id: 1, player_state: nil, room_states: {})
-    game = FakeGame.new(world_data: world_data)
-    game.game_state["player_states"][player_id.to_s] = player_state if player_state
-    room_states.each { |id, state| game.game_state["room_states"][id.to_s] = state }
+  # Returns a state pre-populated with optional player/room state overrides.
+  def build_game(world_data:, player_id: 1, player_state: nil, room_states: {}, seed: 42)
+    game = ClassicGame::State.start(world_data, seed: seed)
+    put_player(game, player_state, id: player_id) if player_state
+    game.data["room_states"].merge!(room_states)
     game
+  end
+
+  def put_player(game, player_state, id: 1)
+    game.data["player_states"][id.to_s] = player_state
   end
 
   # Shorthand to build a player_state hash for use in build_game.

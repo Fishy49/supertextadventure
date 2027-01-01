@@ -6,32 +6,24 @@ module ClassicGame
     FREE_VERBS = %i[unknown help save quit restart].freeze
 
     class << self
-      def execute(game:, user:, command_text:)
-        # Row-lock the game so concurrent commands are serialized: handlers
-        # read-modify-write the shared game_state blob, and unlocked overlap
-        # would silently clobber it. The transaction also makes each command
-        # atomic - a failed command rolls back instead of half-applying, even
-        # when the caller already holds the lock.
-        game.with_lock(requires_new: true) do
-          execute_locked(game: game, user: user, command_text: command_text)
-        end
+      # Plays one command and returns the answer with the new state in it. The
+      # given state is left alone, so a command that fails changes nothing.
+      # A restart starts over in latest_world, if there is a newer one.
+      def execute(state:, player_id:, command_text:, latest_world: state.world)
+        new_state = state.copy
+        play(state: new_state, player_id: player_id, command_text: command_text, latest_world: latest_world)
+          .merge(state: new_state)
       rescue StandardError => e
         Rails.logger.error("ClassicGame::Engine error: #{e.message}")
         Rails.logger.error(e.backtrace.join("\n"))
-        error_response("Something went wrong: #{e.message}")
-      end
-
-      # Validates a world against the shared contract (see WorldValidator) and
-      # returns human-readable messages. Empty means the world is playable.
-      def validate_world_data(world_data)
-        WorldValidator.new(world_data).messages
+        error_response("Something went wrong: #{e.message}").merge(state: state)
       end
 
       private
 
-        def execute_locked(game:, user:, command_text:)
-          ps = game.player_state(user.id)
-          return handle_restart_confirmation(game, user, command_text) if ps["confirming_restart"]
+        def play(state:, player_id:, command_text:, latest_world:)
+          ps = state.player_state(player_id)
+          return handle_restart_confirmation(state, player_id, command_text, latest_world) if ps["confirming_restart"]
 
           command = CommandParser.parse(command_text)
 
@@ -42,14 +34,14 @@ module ClassicGame
 
           # Check if a dice roll is pending - route all input to RollHandler
           if ps["pending_roll"] && !ps["pending_restart"]
-            result = ClassicGame::Handlers::RollHandler.new(game: game, user_id: user.id).handle(command)
-            return process_npc_movement(game, user, result)
+            result = Handlers::RollHandler.new(state: state, player_id: player_id).handle(command)
+            return process_npc_movement(state, player_id, result)
           end
 
           return saved_response if %i[save quit].include?(command[:verb])
 
           # Route to appropriate handler
-          handler = get_handler(command[:verb], game: game, user_id: user.id)
+          handler = get_handler(command[:verb], state: state, player_id: player_id)
 
           return unknown_command_response(command) unless handler
 
@@ -58,12 +50,12 @@ module ClassicGame
 
           # Check for aggressive creatures after the player acts. Fleeing buys
           # one free turn, or the same creature would attack again at once.
-          result = check_aggressive_creatures(game, user, command, result) unless command[:verb] == :flee
-          process_npc_movement(game, user, result)
+          result = check_aggressive_creatures(state, player_id, command, result) unless command[:verb] == :flee
+          process_npc_movement(state, player_id, result)
         end
 
-        def process_npc_movement(game, user, result)
-          messages = ClassicGame::NpcMovementProcessor.process(game: game, user_id: user.id)
+        def process_npc_movement(state, player_id, result)
+          messages = NpcMovementProcessor.process(state: state, player_id: player_id)
           return result if messages.empty?
 
           combined = result[:response]
@@ -71,8 +63,8 @@ module ClassicGame
           result.merge(response: combined)
         end
 
-        def check_aggressive_creatures(game, user, command, result)
-          ps = game.player_state(user.id)
+        def check_aggressive_creatures(state, player_id, command, result)
+          ps = state.player_state(player_id)
           return result if ps.dig("combat", "active")
           # A defeated player is waiting to restart; nothing attacks a corpse.
           return result if ps["pending_restart"]
@@ -81,11 +73,11 @@ module ClassicGame
           ps["room_actions"] ||= {}
           room_id = ps["current_room"]
           ps["room_actions"][room_id] = (ps["room_actions"][room_id] || 0) + 1
-          game.update_player_state(user.id, ps)
+          state.update_player_state(player_id, ps)
 
-          room_state = game.room_state(room_id)
+          room_state = state.room_state(room_id)
           creatures = room_state["creatures"] || []
-          world = game.world_snapshot
+          world = state.world
 
           creatures.each do |creature_id|
             creature_def = world.dig("creatures", creature_id)
@@ -95,14 +87,13 @@ module ClassicGame
 
             # Creature attacks - build attack via InteractHandler
             attack_command = { verb: :attack, target: creature_id, modifier: nil, raw: "attack #{creature_id}" }
-            handler = ClassicGame::Handlers::InteractHandler.new(game: game, user_id: user.id)
+            handler = Handlers::InteractHandler.new(state: state, player_id: player_id)
             attack_result = handler.handle(attack_command)
 
             aggro_text = creature_def["aggro_text"] || "The #{creature_def['name']} attacks you!"
             combined = "#{result[:response]}\n\n#{aggro_text}\n\n#{attack_result[:response]}"
             return result.merge(
-              response: combined,
-              state_changes: (result[:state_changes] || {}).merge(attack_result[:state_changes] || {})
+              response: combined
             )
           end
 
@@ -139,28 +130,26 @@ module ClassicGame
           typed == creature_id || Naming.called?(creature_def, typed)
         end
 
-        def get_handler(verb, game:, user_id:)
+        def get_handler(verb, state:, player_id:)
           # PRIORITY: Route to CombatHandler if in combat
-          player_state = game.player_state(user_id)
-          if player_state.dig("combat", "active")
-            return ClassicGame::Handlers::CombatHandler.new(game: game, user_id: user_id)
-          end
+          player_state = state.player_state(player_id)
+          return Handlers::CombatHandler.new(state: state, player_id: player_id) if player_state.dig("combat", "active")
 
           handler_class = case verb
                           when :go, :enter, :leave, :climb
-                            ClassicGame::Handlers::MovementHandler
+                            Handlers::MovementHandler
                           when :look, :examine, :inventory
-                            ClassicGame::Handlers::ExamineHandler
+                            Handlers::ExamineHandler
                           when :take, :drop, :use
-                            ClassicGame::Handlers::ItemHandler
+                            Handlers::ItemHandler
                           when :open, :close, :put
-                            ClassicGame::Handlers::ContainerHandler
+                            Handlers::ContainerHandler
                           when :talk, :attack, :give
-                            ClassicGame::Handlers::InteractHandler
+                            Handlers::InteractHandler
                           when :roll
-                            ClassicGame::Handlers::RollHandler
+                            Handlers::RollHandler
                           when :restart
-                            ClassicGame::Handlers::RestartHandler
+                            Handlers::RestartHandler
                           when :defend, :flee
                             # These should only be available in combat, but just in case
                             nil
@@ -168,46 +157,33 @@ module ClassicGame
                             return help_handler
                           end
 
-          handler_class&.new(game: game, user_id: user_id)
+          handler_class&.new(state: state, player_id: player_id)
         end
 
-        def handle_restart_confirmation(game, user, command_text)
+        def handle_restart_confirmation(state, player_id, command_text, latest_world)
           response_text = command_text.strip.downcase
 
           if %w[yes y].include?(response_text)
-            game.clear_log
-
-            # Reset the game state - re-snapshot the world and clear all player/room states
-            game.update!(game_state: {
-                           "world_snapshot" => game.world.world_data.deep_dup,
-                           "player_states" => {},
-                           "room_states" => {},
-                           "global_flags" => {},
-                           "container_states" => {},
-                           "turn_count" => 0,
-                           "npc_movement" => {}
-                         })
+            state.restart(latest_world)
 
             {
               success: true,
-              response: "=== GAME RESTARTED ===\n\n#{StartingRoom.describe(game)}",
-              state_changes: { full_reset: true }
+              response: "=== GAME RESTARTED ===\n\n#{StartingRoom.describe(state)}",
+              restarted: true
             }
           elsif %w[no n].include?(response_text)
             # Cancel the restart
-            game.update_player_state(user.id, game.player_state(user.id).except("confirming_restart"))
+            state.update_player_state(player_id, state.player_state(player_id).except("confirming_restart"))
 
             {
               success: true,
-              response: "Restart cancelled. The game continues...",
-              state_changes: {}
+              response: "Restart cancelled. The game continues..."
             }
           else
             # Invalid response, ask again
             {
               success: false,
-              response: "Please answer YES or NO.",
-              state_changes: {}
+              response: "Please answer YES or NO."
             }
           end
         end
@@ -215,8 +191,7 @@ module ClassicGame
         def saved_response
           {
             success: true,
-            response: "Your game is saved after every command, so you can stop any time.",
-            state_changes: {}
+            response: "Your game is saved after every command, so you can stop any time."
           }
         end
 
@@ -226,7 +201,7 @@ module ClassicGame
             def handle(_command)
               {
                 success: true,
-                response: <<~HELP,
+                response: <<~HELP
                   Available commands:
 
                   MOVEMENT: GO/MOVE [direction or exit], N/S/E/W, ENTER, LEAVE, CLIMB
@@ -241,7 +216,6 @@ module ClassicGame
 
                   Tips: You can use shortcuts (N instead of NORTH, I instead of INVENTORY)
                 HELP
-                state_changes: {}
               }
             end
           end.new
@@ -250,16 +224,14 @@ module ClassicGame
         def unknown_command_response(command)
           {
             success: false,
-            response: "I don't understand '#{command[:raw]}'. Type HELP for available commands.",
-            state_changes: {}
+            response: "I don't understand '#{command[:raw]}'. Type HELP for available commands."
           }
         end
 
         def error_response(message)
           {
             success: false,
-            response: message,
-            state_changes: {}
+            response: message
           }
         end
     end

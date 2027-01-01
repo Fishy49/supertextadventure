@@ -9,7 +9,7 @@ require "test_helper"
 # Design choices for determinism:
 #   - Troll HP: 1  (dies on any hit; min player damage is 1)
 #   - Dice roll DC: 1  (1d20 minimum is 1, so roll always succeeds)
-#   - srand(42) wraps the test for repeatable rand sequences
+#   - the helper starts every game from the same seed
 class FullGameSystemTest < ActiveSupport::TestCase
   include ClassicGameTestHelper
 
@@ -21,20 +21,18 @@ class FullGameSystemTest < ActiveSupport::TestCase
     game  = build_game(world_data: world)
     user  = FakeUser.new(USER_ID)
 
-    with_deterministic_rand(42) do
-      phase_orientation(game, user)
-      phase_dialogue(game, user)
-      phase_items_containers(game, user)
-      phase_dice_rolls(game, user)
-      phase_movement(game, user)
-      phase_combat(game, user)
-      phase_npc_exchange(game, user)
-      phase_final_room(game, user)
-      phase_npc_movement(game, user)
-      phase_verification(game, user)
-      phase_flee(game, user)
-      phase_death_and_restart(game, user)
-    end
+    phase_orientation(game, user)
+    phase_dialogue(game, user)
+    phase_items_containers(game, user)
+    phase_dice_rolls(game, user)
+    phase_movement(game, user)
+    phase_combat(game, user)
+    phase_npc_exchange(game, user)
+    phase_final_room(game, user)
+    phase_npc_movement(game, user)
+    phase_verification(game, user)
+    phase_flee(game, user)
+    phase_death_and_restart(game, user)
   end
 
   private

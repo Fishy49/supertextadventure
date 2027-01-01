@@ -1,6 +1,7 @@
-<% player = game.player_state(current_user.id) %>
+<% state = game.state %>
+<% player = state.player_state(current_user.id) %>
 <% inventory_display = player["inventory"].presence&.join(", ") || "(empty)" %>
-<% flags_display = player["flags"].presence&.map { |k, v| "#{k}: #{v}" }&.join(", ") || "(none)" %>
+<% flags_display = state.data["global_flags"].presence&.map { |k, v| "#{k}: #{v}" }&.join(", ") || "(none)" %>
 
 <div class="fixed top-0 left-0 right-0 z-50 bg-stone-900 border-b-2 border-terminal-green px-4 py-1 font-mono text-xs text-terminal-green flex flex-wrap items-center gap-4">
   <span class="font-bold text-yellow-400">[ DEV ]</span>

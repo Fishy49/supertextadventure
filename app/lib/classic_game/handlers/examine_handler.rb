@@ -87,10 +87,10 @@ module ClassicGame
           return success(base_description) unless exit_data
 
           # Check if already revealed
-          return success(base_description) if game.exit_revealed?(player_state["current_room"], direction)
+          return success(base_description) if state.exit_revealed?(player_state["current_room"], direction)
 
           # Reveal the exit
-          game.reveal_exit(player_state["current_room"], direction)
+          state.reveal_exit(player_state["current_room"], direction)
 
           # Build response with reveal message
           lines = [reveal_text]
@@ -104,7 +104,7 @@ module ClassicGame
         end
 
         def handle_examine_container(container_id, container_def)
-          is_open = game.container_open?(container_id)
+          is_open = state.container_open?(container_id)
 
           # Get appropriate description based on state
           state_key = is_open ? "open_description" : "closed_description"
@@ -115,9 +115,9 @@ module ClassicGame
 
           # If open, list contents
           if is_open
-            contents = game.container_contents(container_id)
+            contents = state.container_contents(container_id)
             if contents.any?
-              content_names = contents.map { |item_id| world_snapshot.dig("items", item_id, "name") || item_id }
+              content_names = contents.map { |item_id| world.dig("items", item_id, "name") || item_id }
               description += "\n\nInside you see: #{content_names.join(', ')}"
             elsif container_def["empty_message"]
               description += "\n\n#{container_def['empty_message']}"
@@ -150,7 +150,7 @@ module ClassicGame
           visible_items = current_room_state["items"] || []
           if visible_items.any?
             lines << ""
-            item_names = visible_items.map { |item_id| world_snapshot.dig("items", item_id, "name") || item_id }
+            item_names = visible_items.map { |item_id| world.dig("items", item_id, "name") || item_id }
             lines << "You see: #{item_names.join(', ')}"
           end
 
@@ -158,7 +158,7 @@ module ClassicGame
           npcs = current_room_state["npcs"] || []
           if npcs.any?
             lines << ""
-            npc_names = npcs.map { |npc_id| world_snapshot.dig("npcs", npc_id, "name") || npc_id }
+            npc_names = npcs.map { |npc_id| world.dig("npcs", npc_id, "name") || npc_id }
             lines << "Present: #{npc_names.join(', ')}"
           end
 
@@ -167,7 +167,7 @@ module ClassicGame
           if creatures.any?
             lines << ""
             creature_names = creatures.map do |creature_id|
-              world_snapshot.dig("creatures", creature_id, "name") || creature_id
+              world.dig("creatures", creature_id, "name") || creature_id
             end
             lines << "Creatures: #{creature_names.join(', ')}"
           end
@@ -178,7 +178,7 @@ module ClassicGame
           visible_exits = exits.select do |direction, exit_data|
             if exit_data.is_a?(Hash) && exit_data["hidden"]
               # Check if revealed
-              game.exit_revealed?(room_id, direction.to_s)
+              state.exit_revealed?(room_id, direction.to_s)
             else
               true
             end
@@ -193,12 +193,13 @@ module ClassicGame
               next unless exit_data.is_a?(Hash)
 
               # Show reveal_msg for revealed hidden exits
-              if exit_data["hidden"] && exit_data["reveal_msg"].present? && game.exit_revealed?(room_id, direction.to_s)
+              if exit_data["hidden"] && exit_data["reveal_msg"].present? && state.exit_revealed?(room_id,
+                                                                                                 direction.to_s)
                 exit_descriptions << exit_data["reveal_msg"]
               end
 
               # Show unlocked_msg for unlocked exits
-              if exit_data["unlocked_msg"].present? && game.exit_unlocked?(room_id, direction.to_s)
+              if exit_data["unlocked_msg"].present? && state.exit_unlocked?(room_id, direction.to_s)
                 exit_descriptions << exit_data["unlocked_msg"]
               end
             end

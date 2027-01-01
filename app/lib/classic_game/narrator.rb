@@ -30,7 +30,13 @@ module ClassicGame
       "closed" => ["You close the %<container>s.", "%<player>s closes the %<container>s."],
       "used" => ["You use the %<item>s.", "%<player>s uses the %<item>s."],
       "healed" => ["You use the %<item>s and recover %<healed>s health!", "%<player>s uses the %<item>s."],
+      "gave" => ["%<npc>s accepts the %<item>s.", "%<player>s gives the %<item>s to %<npc>s."],
       "exit_shown" => ["A new exit is revealed: %<exit>s."] * 2,
+      "inventory" => ["Thine inventory is innith thine sidebar!"],
+      "examined" => ["You see nothing special about that."],
+      "nodded" => ["%<npc>s nods at you."],
+      "shrugged" => ["%<npc>s says: \"I wouldn't know anything about that.\""],
+      "grunted" => ["It has no clue what you're saying."],
       "attempted" => ["You attempt the action... Roll to determine the outcome."],
       "already_done" => ["Nothing happens."],
       "help" => [HELP],
@@ -46,9 +52,13 @@ module ClassicGame
       "open_what" => "Open what?",
       "close_what" => "Close what?",
       "put_what" => "Put what in what?",
+      "examine_what" => "Examine what?",
+      "talk_to_whom" => "Talk to whom?",
+      "give_what" => "Give what to whom?",
       "not_here" => "You don't see that here.",
       "not_carried" => "You don't have that.",
-      "nothing_to_use" => "You don't have that item.",
+      "no_such_item" => "You don't have that item.",
+      "nobody_here" => "You don't see anyone like that here.",
       "nothing_to_take" => "There is nothing here to take.",
       "cannot_take" => "You can't take that.",
       "cannot_open" => "You can't open that.",
@@ -64,6 +74,9 @@ module ClassicGame
       "no_effect" => "That won't do anything.",
       "nothing_happens" => "Nothing happens.",
       "exit_known" => "You've already discovered that.",
+      "not_talking" => "%<npc>s doesn't seem interested in talking.",
+      "no_answer" => "%<npc>s doesn't know anything about that.",
+      "not_wanted" => "%<npc>s doesn't want that.",
       "broken_dice" => "Invalid world data: dice roll missing on_success or on_failure.",
       "nothing_to_roll" => "Nothing to roll for.",
       "roll_first" => "You need to ROLL first. Type ROLL to roll the dice.",
@@ -91,6 +104,9 @@ module ClassicGame
       when "took" then event["items"].map { |item| told("took", item: item["name"]) }.join("\n")
       when "used" then told(event["healed"] ? "healed" : "used")
       when "opened" then opened
+      when "gave" then gave
+      when "said" then said
+      when "examined" then examined
       when "attempted" then "#{told}\nType ROLL to roll the dice."
       else told
       end
@@ -116,6 +132,24 @@ module ClassicGame
 
       def listing(label, things)
         "#{label}: #{things.pluck('name').join(', ')}" if things.any?
+      end
+
+      def gave
+        return told unless event["reward"]
+
+        told + fill(" In return, %<npc>s gives #{mine ? 'you' : '%<player>s'} a %<reward>s.")
+      end
+
+      def said
+        hint = "You could ask about: #{event['topics'].join(', ')}." if event["topics"].any?
+        [fill("%<npc>s says: \"%<text>s\""), hint].compact.join("\n\n")
+      end
+
+      def examined
+        contents = event["contents"]
+        inside = contents && (listing("Inside you see", contents) || event["empty_text"] || "It's empty.")
+        health = "The creature appears to be at #{event['health']}% health." if event["health"]
+        [told, inside, health].compact.join("\n\n")
       end
 
       def opened

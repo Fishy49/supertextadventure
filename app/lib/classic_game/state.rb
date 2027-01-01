@@ -100,6 +100,10 @@ module ClassicGame
       data["creature_health"][creature_id] ||= world.dig("creatures", creature_id, "health")
     end
 
+    def health_percent(creature_id)
+      (creature_health(creature_id) * 100.0 / world.dig("creatures", creature_id, "health")).round
+    end
+
     def wound(creature_id, amount)
       data["creature_health"][creature_id] = [creature_health(creature_id) - amount, 0].max
     end

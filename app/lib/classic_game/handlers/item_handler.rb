@@ -50,7 +50,7 @@ module ClassicGame
           return refuse(:use_what) unless target
 
           item_id, item_def = find_usable_item(target)
-          return refuse(:nothing_to_use) unless item_def
+          return refuse(:no_such_item) unless item_def
 
           use_action = item_def["on_use"]
           direction = find_exit(modifier) if modifier

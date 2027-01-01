@@ -8,8 +8,9 @@ module ClassicGame
     # for that player alone.
     SEEN_BY = {
       "everyone" => %w[started rolled],
-      "room" => %w[took dropped put opened closed used exit_shown],
-      "player" => %w[text refused help saved restart_asked restart_cancelled attempted outcome already_done]
+      "room" => %w[took dropped put opened closed used gave exit_shown],
+      "player" => %w[text refused help saved restart_asked restart_cancelled inventory examined
+                     said nodded shrugged grunted attempted outcome already_done]
     }.freeze
 
     module_function

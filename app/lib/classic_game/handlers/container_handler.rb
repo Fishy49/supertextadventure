@@ -24,7 +24,7 @@ module ClassicGame
 
           state.open_container(id)
           [event("opened", container: item(id), unlocked: container["locked"], text: container["on_open_message"],
-                           contents: state.contents(id).map { |inside| item(inside) })]
+                           contents: contents(id))]
         end
 
         def locked?(container)

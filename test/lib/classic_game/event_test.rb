@@ -11,13 +11,19 @@ module ClassicGame
       exits = { "north" => "hall", "west" => { "to" => "attic", "hidden" => true },
                 "east" => { "to" => "attic", "use_item" => "key", "on_unlock" => "The key turns with a groan." } }
       win = { "message" => "The lid pops open." }
+      crow = { "name" => "Crow", "health" => 9, "description" => "It stares." }
+      cook = { "name" => "Cook", "description" => "Round and red.", "accepts_item" => "gem", "gives_item" => "key",
+               "dialogue" => { "greeting" => "Hungry?", "topics" => { "soup" => { "text" => "Too salty.", "leads_to" => ["salt"] }, "salt" => { "text" => "Hm." } } } }
       @game = build_game(world_data: build_world(
-        rooms: { "cellar" => { "name" => "Cellar", "description" => "Damp.", "exits" => exits, "items" => %w[lamp rope lever statue] },
+        npcs: { "cook" => cook }, creatures: { "crow" => crow },
+        rooms: { "cellar" => { "name" => "Cellar", "description" => "Damp.", "exits" => exits, "items" => %w[lamp rope lever statue],
+                               "npcs" => ["cook"], "creatures" => ["crow"] },
                  "hall" => { "name" => "Hall", "description" => "Long.", "exits" => { "south" => "cellar" } },
                  "attic" => { "name" => "Attic", "description" => "Dusty.", "exits" => {} } },
         items: { "lamp" => { "name" => "Lamp" }, "rope" => { "name" => "Rope" }, "key" => { "name" => "Key" },
                  "statue" => { "name" => "Statue", "takeable" => false, "cant_take_msg" => "It weighs a ton." },
                  "box" => { "name" => "Box", "is_container" => true, "contents" => ["gem"] }, "gem" => { "name" => "Gem" },
+                 "map" => { "name" => "Map", "description" => "Old.", "on_examine" => { "reveals_exit" => "west", "text" => "An X!" } },
                  "potion" => { "name" => "Potion", "consumable" => true, "on_use" => { "type" => "heal", "amount" => 5 } },
                  "pick" => { "name" => "Pick", "dice_roll" => { "dc" => 1, "on_success" => win, "on_failure" => win } },
                  "lever" => { "name" => "Lever", "takeable" => false, "reveals_exit" => { "direction" => "west", "message" => "Clunk!" } } }
@@ -37,6 +43,29 @@ module ClassicGame
       assert_told "use potion", "You use the Potion and recover 3 health!", "Ann uses the Potion."
       assert_told "use key on east", "The key turns with a groan.", "Ann uses the Key."
       assert_told "use lever", "Clunk!", "A new exit is revealed: WEST."
+    end
+
+    test "a gift is seen by everyone in the room" do
+      @game.player_state(1)["inventory"] << "gem"
+
+      assert_told "give gem to cook", "Cook accepts the Gem. In return, Cook gives you a Key.",
+                  "Ann gives the Gem to Cook. In return, Cook gives Ann a Key."
+    end
+
+    test "what a player learns is private" do
+      assert_told "talk to cook", 'Cook says: "Hungry?"', ""
+      assert_told "ask cook about soup", "Cook says: \"Too salty.\"\n\nYou could ask about: salt.", ""
+      assert_told "talk to crow", "It has no clue what you're saying.", ""
+      assert_told "examine cook", "Round and red.", ""
+      assert_told "examine box", "You see nothing special about that.", ""
+      assert_told "inventory", "Thine inventory is innith thine sidebar!", ""
+    end
+
+    test "a hidden exit that one player finds is there for everyone in the room" do
+      @game.player_state(1)["inventory"] << "map"
+
+      assert_told "examine map", "An X!\n\nA new exit is revealed: WEST.", "A new exit is revealed: WEST."
+      assert_told "examine map", "Old.", ""
     end
 
     test "an attempt is private, the dice are for everyone and the outcome is private again" do

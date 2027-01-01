@@ -100,9 +100,8 @@ module ClassicGame
         player["inventory"].include?(item_id)
       end
 
-      def inside(container_id)
-        names = state.names("items", state.contents(container_id))
-        "Inside you see: #{names.join(', ')}" if names.any?
+      def contents(container_id)
+        state.contents(container_id).map { |id| item(id) }
       end
 
       def event(type, **facts)

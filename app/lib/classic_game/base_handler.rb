@@ -44,6 +44,36 @@ module ClassicGame
         @current_room_state = new_state if room_id == player_state["current_room"]
       end
 
+      def find_exit_by_keyword_or_direction(target)
+        target_lower = target.to_s.downcase
+        exits = current_room_def["exits"] || {}
+
+        # First, check if it's a direct direction match
+        exits.each_key do |direction|
+          return direction if direction.to_s.downcase == target_lower
+        end
+
+        # Then check exit keywords, an exact one before one that only shares words
+        keywords = exits.transform_values { |exit_data| exit_data.is_a?(Hash) ? Array(exit_data["keywords"]) : [] }
+        named = keywords.find { |_, words| words.any? { |word| word.downcase == target_lower } } ||
+                keywords.find { |_, words| Naming.called?({ "keywords" => words }, target_lower) }
+        return named.first if named
+
+        # Finally, check if it's a common direction abbreviation
+        direction_map = {
+          "n" => "north", "s" => "south", "e" => "east", "w" => "west",
+          "ne" => "northeast", "nw" => "northwest", "se" => "southeast", "sw" => "southwest",
+          "u" => "up", "d" => "down"
+        }
+
+        if direction_map[target_lower]
+          full_direction = direction_map[target_lower]
+          return full_direction if exits.key?(full_direction) || exits.key?(full_direction.to_sym)
+        end
+
+        nil
+      end
+
       # Find an item in reach by ID or name, or only among the given item IDs
       def find_item(name_or_id, among: reachable_items)
         find_thing(name_or_id, among, world_snapshot["items"])

@@ -43,6 +43,8 @@ module ClassicGame
             return process_npc_movement(game, user, result)
           end
 
+          return saved_response if %i[save quit].include?(command[:verb])
+
           # Route to appropriate handler
           handler = get_handler(command[:verb], game: game, user_id: user.id)
 
@@ -149,7 +151,7 @@ module ClassicGame
                             ClassicGame::Handlers::ExamineHandler
                           when :take, :drop, :use
                             ClassicGame::Handlers::ItemHandler
-                          when :open, :close
+                          when :open, :close, :put
                             ClassicGame::Handlers::ContainerHandler
                           when :talk, :attack, :give
                             ClassicGame::Handlers::InteractHandler
@@ -208,6 +210,14 @@ module ClassicGame
           end
         end
 
+        def saved_response
+          {
+            success: true,
+            response: "Your game is saved after every command, so you can stop any time.",
+            state_changes: {}
+          }
+        end
+
         def help_handler
           # Simple static help handler that doesn't need game state
           Class.new do
@@ -217,10 +227,10 @@ module ClassicGame
                 response: <<~HELP,
                   Available commands:
 
-                  MOVEMENT: GO/MOVE [direction], N/S/E/W, ENTER, LEAVE, CLIMB
+                  MOVEMENT: GO/MOVE [direction or exit], N/S/E/W, ENTER, LEAVE, CLIMB
                   OBSERVE: LOOK, EXAMINE [object], INVENTORY/I
-                  ITEMS: TAKE/GET [item], DROP [item], USE [item] ON [target]
-                  CONTAINERS: OPEN [container], CLOSE [container]
+                  ITEMS: TAKE/GET [item], TAKE ALL, DROP [item], USE [item] ON [target]
+                  CONTAINERS: OPEN [container], CLOSE [container], PUT [item] IN [container]
                   INTERACT: TALK TO [npc], ATTACK [creature], GIVE [item] TO [npc]
                   COMBAT: ATTACK, DEFEND, FLEE, USE [item] (while in combat)
                   GAME: RESTART (reset game to beginning)

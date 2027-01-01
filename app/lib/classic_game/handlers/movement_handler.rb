@@ -4,11 +4,11 @@ module ClassicGame
   module Handlers
     class MovementHandler < BaseHandler
       def handle(command)
-        direction = command[:target]
-        return failure("Go where?") unless direction
+        return failure("Go where?") if command[:target].blank?
 
         # Get exit from current room
-        exit_data = current_room_def.dig("exits", direction.to_s) || current_room_def.dig("exits", direction.to_sym)
+        direction = find_exit_by_keyword_or_direction(command[:target])
+        exit_data = direction && current_room_def.dig("exits", direction)
         return failure("You can't go that way.") unless exit_data
 
         # Handle simple string exit vs. complex exit object

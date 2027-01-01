@@ -9,6 +9,8 @@ module ClassicGame
           handle_open(command[:target])
         when :close
           handle_close(command[:target])
+        when :put
+          handle_put(command[:target], command[:modifier])
         else
           failure("I don't understand that command.")
         end
@@ -67,6 +69,26 @@ module ClassicGame
           end
 
           success(message)
+        end
+
+        def handle_put(target, container_name)
+          return failure("Put what in what?") if target.blank? || container_name.blank?
+
+          item_id, item_def = find_carried_item(target)
+          return failure("You don't have that.") unless item_def
+
+          container_id, container_def = find_item(container_name)
+          return failure("You don't see that here.") unless container_def
+
+          # Not into itself either, nor into something it contains
+          if !container_def["is_container"] || with_open_contents([item_id]).include?(container_id)
+            return failure("You can't put anything in that.")
+          end
+          return failure("It's closed.") unless game.container_open?(container_id)
+
+          use_up(item_id)
+          game.add_to_container(container_id, item_id)
+          success("You put the #{item_def['name']} in the #{container_def['name']}.")
         end
 
         def handle_close(target)

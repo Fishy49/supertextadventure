@@ -19,7 +19,8 @@ module ClassicGame
       private
 
         def handle_take(target)
-          return failure("Take what?") unless target
+          return failure("Take what?") if target.blank?
+          return take_all if %w[all everything].include?(target)
 
           # Find the item
           item_id, item_def = find_item(target, among: items_in_room)
@@ -38,6 +39,15 @@ module ClassicGame
           remove_from_room(item_id)
 
           success("You take the #{item_def['name']}.")
+        end
+
+        def take_all
+          items = (current_room_state["items"] || []).select do |id|
+            world_snapshot.dig("items", id)&.fetch("takeable", true)
+          end
+          return failure("There is nothing here to take.") if items.empty?
+
+          success(items.map { |id| handle_take(id)[:response] }.join("\n"))
         end
 
         def handle_drop(target)
@@ -202,40 +212,6 @@ module ClassicGame
           game.reveal_exit(player_state["current_room"], direction)
 
           success(message)
-        end
-
-        def find_exit_by_keyword_or_direction(target)
-          target_lower = target.to_s.downcase
-          exits = current_room_def["exits"] || {}
-
-          # First, check if it's a direct direction match
-          exits.each_key do |direction|
-            return direction if direction.to_s.downcase == target_lower
-          end
-
-          # Then check exit keywords
-          exits.each do |direction, exit_data|
-            next unless exit_data.is_a?(Hash)
-
-            keywords = exit_data["keywords"] || []
-            keywords.each do |keyword|
-              return direction if keyword.downcase == target_lower
-            end
-          end
-
-          # Finally, check if it's a common direction abbreviation
-          direction_map = {
-            "n" => "north", "s" => "south", "e" => "east", "w" => "west",
-            "ne" => "northeast", "nw" => "northwest", "se" => "southeast", "sw" => "southwest",
-            "u" => "up", "d" => "down"
-          }
-
-          if direction_map[target_lower]
-            full_direction = direction_map[target_lower]
-            return full_direction if exits.key?(full_direction) || exits.key?(full_direction.to_sym)
-          end
-
-          nil
         end
 
         def direction?(word)

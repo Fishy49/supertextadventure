@@ -79,13 +79,10 @@ module ClassicGame
         # The creature's turn, after what the player did
         def creature_strikes(after)
           damage = blow(creature["attack"] || 5, worn("defense_bonus").sum + (after == "guarded" ? 3 : 0))
+          foe = state.thing("creatures", creature_id)
           health = state.hurt(player_id, damage)
-          hurt = fight("hurt", after: after, damage: damage, health: health, max_health: player["max_health"])
-          return [hurt] if health.positive?
-
-          died = fight("died")
-          player.delete("fighting")
-          [hurt, died]
+          [event("hurt", creature: foe, after: after, damage: damage, health: health, max_health: player["max_health"]),
+           (event("died", creature: foe) if health.zero?)].compact
         end
 
         def blow(strength, protection)

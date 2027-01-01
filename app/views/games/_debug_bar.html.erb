@@ -1,11 +1,10 @@
-<% state = game.state %>
-<% player = state.player_state(current_user.id) %>
-<% inventory_display = player["inventory"].presence&.join(", ") || "(empty)" %>
-<% flags_display = state.data["global_flags"].presence&.map { |k, v| "#{k}: #{v}" }&.join(", ") || "(none)" %>
+<% view = ClassicGame::View.for_author(game.state, current_user.id) %>
+<% inventory_display = view["inventory"].pluck("id").join(", ").presence || "(empty)" %>
+<% flags_display = view["flags"].map { |k, v| "#{k}: #{v}" }.join(", ").presence || "(none)" %>
 
 <div class="fixed top-0 left-0 right-0 z-50 bg-stone-900 border-b-2 border-terminal-green px-4 py-1 font-mono text-xs text-terminal-green flex flex-wrap items-center gap-4">
   <span class="font-bold text-yellow-400">[ DEV ]</span>
-  <span><strong>Room:</strong> <%= player["current_room"] %></span>
+  <span><strong>Room:</strong> <%= view["room"]["id"] %></span>
   <span><strong>Inventory:</strong> <%= inventory_display %></span>
   <span><strong>Flags:</strong> <%= flags_display %></span>
   <%= button_to "Reset Game",

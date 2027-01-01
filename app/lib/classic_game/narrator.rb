@@ -46,6 +46,7 @@ module ClassicGame
       "fled" => ["The %<creature>s watches you retreat.", "%<player>s flees from the %<creature>s."],
       "died" => ["=== GAME OVER ===\nYou have been defeated by the %<creature>s!\n\nType RESTART to try again.",
                  "%<player>s has been defeated by the %<creature>s!"],
+      "perished" => ["=== GAME OVER ===\nYou have died!\n\nType RESTART to try again.", "%<player>s has died!"],
       "fight_over" => ["The %<creature>s is gone. The fight is over."],
       "exit_shown" => ["A new exit is revealed: %<exit>s."] * 2,
       "inventory" => ["Thine inventory is innith thine sidebar!"],
@@ -142,6 +143,7 @@ module ClassicGame
       when "engaged" then engaged
       when "hurt" then mine ? hurt : told
       when "slain" then [told, listing("The creature drops", event["loot"])].compact.join("\n")
+      when "died" then told(event["creature"] ? "died" : "perished")
       when "fled" then mine ? "You flee from combat!\n#{told}" : told
       when "said" then said
       when "examined" then examined

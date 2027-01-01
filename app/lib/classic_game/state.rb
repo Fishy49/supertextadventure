@@ -95,10 +95,12 @@ module ClassicGame
       player["health"] - before
     end
 
-    # Gives the health that is left
+    # Gives the health that is left. The dead fight no more.
     def hurt(player_id, amount)
       player = player_state(player_id)
       player["health"] = [player["health"] - amount, 0].max
+      player.delete("fighting") if dead?(player_id)
+      player["health"]
     end
 
     # One creature has one health, whoever fights it

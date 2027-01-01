@@ -29,6 +29,69 @@ class ClassicGameWebTest < ActionDispatch::IntegrationTest
     assert(broadcasts.any? { |b| b["target"] == "game_user_#{seat.id}" && b.to_s.include?("(3/10)") })
   end
 
+  test "after a restart the sidebar shows everyone healthy and back at the start" do
+    game = create_game
+    bob = game.game_users.create!(user: users(:player2), character_name: "Bob")
+    state = game.state
+    state.player_state(bob.user_id).merge!("health" => 3, "current_room" => "cave", "inventory" => ["rusty_key"])
+    game.update!(game_state: state.data)
+    say game, "restart"
+
+    rows = capture_turbo_stream_broadcasts([game, :players]) { say game, "yes" }
+    assert_match(%r{Bob \(10/10\) Town Square}, rows.reverse.find { |row| row["target"] == "game_user_#{bob.id}" }.text.squish)
+
+    log_in_as users(:player2)
+    get game_url(id: game.uuid)
+    assert_match(%r{Bob \(10/10\) Town Square}, response.parsed_body.text.squish)
+  end
+
+  test "each player's inventory goes to that player alone" do
+    game = create_game
+    bag = "player_inventory_#{users(:player1).id}"
+
+    mine = []
+    shared = capture_turbo_stream_broadcasts([game, :host_players]) do
+      mine = capture_turbo_stream_broadcasts([game, :messages, users(:player1).id]) { say game, "take rusty key" }
+    end
+
+    assert_not_includes shared.pluck("target"), bag
+    assert_includes mine.find { |b| b["target"] == bag }.text, "Rusty Key"
+  end
+
+  test "the host can hurt and heal a player, and it lasts" do
+    game = create_game
+    bob = game.game_users.create!(user: users(:player2), character_name: "Bob")
+
+    change_health bob, damage: 4
+    change_health bob, heal: 1
+    log_in_as users(:player2)
+    say game, "look"
+
+    get game_url(id: game.uuid)
+    page = response.parsed_body.text.squish
+    assert_match(/Bob took some damage Damaged by 4.*Bob was healed Healed by 1/, page)
+    assert_match(%r{Bob \(7/10\)}, page)
+  end
+
+  test "a player whom the host hurts too much is dead until they are healed or restart" do
+    game = create_game
+    bob = game.game_users.create!(user: users(:player2), character_name: "Bob")
+
+    change_health bob, damage: 99
+    assert_includes messages_shown(game), "Bob has died!"
+    log_in_as users(:player2)
+    assert_includes messages_shown(game), "GAME OVER"
+    say game, "south"
+    assert_includes messages_shown(game), "You are dead."
+
+    log_in_as users(:player1)
+    change_health bob, heal: 2
+    log_in_as users(:player2)
+    say game, "south"
+    get game_url(id: game.uuid)
+    assert_match(%r{Bob \(2/10\)}, response.parsed_body.text.squish)
+  end
+
   test "a player cannot confirm another player's restart" do
     game = create_game
     say game, "take rusty key"
@@ -48,7 +111,7 @@ class ClassicGameWebTest < ActionDispatch::IntegrationTest
     shared = capture_turbo_stream_broadcasts([game, :messages]) { say game, "take rusty key" }
     assert_equal(["Player1 The User /> take rusty key"], shared.map { |b| b.text.squish })
     mine = capture_turbo_stream_broadcasts([game, :messages, users(:player1).id]) { say game, "take rusty key" }
-    assert_equal(["You don't see that here."], mine.map { |b| b.text.squish })
+    assert_equal(["You don't see that here."], mine.select { |b| b["target"] == "messages" }.map { |b| b.text.squish })
 
     assert_includes messages_shown(game), "You take the Rusty Key."
     log_in_as users(:player2)
@@ -84,6 +147,12 @@ class ClassicGameWebTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+    def change_health(seat, heal: "", damage: "")
+      patch game_user_url(seat), params: { game_user: { heal: heal, damage: damage, can_message: "true" } },
+                                 headers: { "Accept" => "text/vnd.turbo-stream.html" }
+      assert_response :ok
+    end
 
     # What a player reads on the game page and behind "Load More Messages".
     def messages_shown(game)

@@ -11,6 +11,21 @@ module ClassicGame
                                     welcome: state.world.dig("rooms", room_id, "on_enter", "text"), **facts)
     end
 
+    # From outside the game: the host heals a player, or hurts them if change is negative
+    def self.change_health(state:, player_id:, change:)
+      new_state = state.copy
+      player = new_state.player_state(player_id)
+      before = player["health"]
+      change.positive? ? new_state.heal(player_id, change) : new_state.hurt(player_id, -change)
+      return { events: [], state: state } if player["health"] == before
+
+      about = { player_id: player_id, room_id: player["current_room"] }
+      events = [Event.build(new_state, "health_changed", **about, previous_health: before,
+                                                                  current_health: player["health"])]
+      events << Event.build(new_state, "died", **about) if new_state.dead?(player_id)
+      { events: events, state: new_state }
+    end
+
     # A restart starts over in latest_world, if there is a newer one.
     def self.execute(state:, player_id:, command_text:, latest_world: state.world)
       new_state = state.copy

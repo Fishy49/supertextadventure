@@ -5,12 +5,8 @@ class GameUsersController < ApplicationController
   before_action :require_host
 
   def update
-    heal = game_user_params[:heal].presence.to_i
-    damage = game_user_params[:damage].presence.to_i
-    total_health_change = heal - damage
-
-    @game_user.update(current_health: @game_user.current_health + total_health_change,
-                      can_message: game_user_params[:can_message] == "true")
+    @game_user.update(can_message: game_user_params[:can_message] == "true")
+    change_health(game_user_params[:heal].to_i - game_user_params[:damage].to_i)
 
     respond_to do |format|
       format.turbo_stream do
@@ -45,6 +41,17 @@ class GameUsersController < ApplicationController
   end
 
   private
+
+    def change_health(change)
+      return if change.zero?
+
+      game = @game_user.game
+      if game.classic?
+        game.with_lock { ClassicPlay.new(game).change_health(@game_user, change) }
+      else
+        @game_user.update(current_health: @game_user.current_health + change)
+      end
+    end
 
     def set_game_user
       @game_user = GameUser.find(params.expect(:id))

@@ -7,7 +7,7 @@ module ClassicGame
     # What changes a room is seen by everyone in it. What a player learns is
     # for that player alone.
     SEEN_BY = {
-      "everyone" => %w[started rolled],
+      "everyone" => %w[started rolled health_changed],
       "room" => %w[took dropped put opened closed used gave exit_shown left arrived npc_left npc_arrived
                    provoked engaged struck guarded hurt slain fled died],
       "player" => %w[refused help saved restart_asked restart_cancelled inventory looked examined

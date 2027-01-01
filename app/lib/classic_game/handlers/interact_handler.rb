@@ -28,7 +28,7 @@ module ClassicGame
 
           return failure("Talk to whom?") if npc_name.blank?
 
-          _npc_id, npc_def = find_npc(npc_name)
+          npc_id, npc_def = find_npc(npc_name)
 
           # If no NPC found or not in room, try creature
           return handle_talk_to_creature(npc_name) unless npc_def
@@ -37,7 +37,7 @@ module ClassicGame
           return failure("#{npc_def['name']} doesn't seem interested in talking.") unless dialogue
 
           if topic_name.present?
-            handle_talk_topic(npc_def, dialogue, topic_name)
+            handle_talk_topic(npc_id, npc_def, dialogue, topic_name)
           else
             handle_talk_greeting(npc_def, dialogue)
           end
@@ -63,7 +63,7 @@ module ClassicGame
           success("#{npc_def['name']} says: \"#{response}\"")
         end
 
-        def handle_talk_topic(npc_def, dialogue, topic_name)
+        def handle_talk_topic(npc_id, npc_def, dialogue, topic_name)
           topics = dialogue["topics"]
           return handle_no_topic_match(npc_def, dialogue) unless topics
 
@@ -71,7 +71,7 @@ module ClassicGame
           return handle_no_topic_match(npc_def, dialogue) unless topic
 
           # Check leads_to locking
-          if topic_locked_by_leads_to?(topic_id, topics)
+          if topic_locked_by_leads_to?(npc_id, topic_id, topics)
             locked_response = topic["locked_text"] || dialogue["default"] || "I wouldn't know anything about that."
             return success("#{npc_def['name']} says: \"#{locked_response}\"")
           end
@@ -92,9 +92,9 @@ module ClassicGame
           game.set_flag(topic["sets_flag"], true) if topic["sets_flag"]
 
           # Unlock subtopics via leads_to
-          if topic["leads_to"]
+          if topic["leads_to"].present?
             Array(topic["leads_to"]).each do |subtopic_id|
-              game.set_flag("dialogue_unlocked_#{subtopic_id}", true)
+              game.set_flag("dialogue_unlocked_#{npc_id}_#{subtopic_id}", true)
             end
           end
 
@@ -102,7 +102,7 @@ module ClassicGame
           response = "#{npc_def['name']} says: \"#{topic['text']}\""
 
           # Append leads_to hint
-          if topic["leads_to"]
+          if topic["leads_to"].present?
             subtopic_names = Array(topic["leads_to"]).join(", ")
             response += "\n\nYou could ask about: #{subtopic_names}."
           end
@@ -126,14 +126,25 @@ module ClassicGame
           [nil, nil]
         end
 
-        def topic_locked_by_leads_to?(topic_id, topics)
-          topics.each_value do |other_topic|
-            leads_to = other_topic["leads_to"] || []
-            next unless Array(leads_to).include?(topic_id)
+        def topic_locked_by_leads_to?(npc_id, topic_id, topics)
+          return false if game.get_flag("dialogue_unlocked_#{npc_id}_#{topic_id}")
+          # Set by dice rolls, and in games saved before the flag named the NPC
+          return false if game.get_flag("dialogue_unlocked_#{topic_id}")
 
-            return true unless game.get_flag("dialogue_unlocked_#{topic_id}")
+          topics_behind_others(topics).include?(topic_id)
+        end
+
+        # Follows leads_to from the topics nothing leads to. Topics that only
+        # lead to each other have no way in, so they do not count as locked.
+        def topics_behind_others(topics)
+          followups = ->(ids) { ids.flat_map { |id| Array(topics.dig(id, "leads_to")) - [id] } }
+          found = []
+          step = followups.call(topics.keys - followups.call(topics.keys))
+          while step.any?
+            found |= step
+            step = followups.call(step) - found
           end
-          false
+          found
         end
 
         def handle_no_topic_match(npc_def, _dialogue)

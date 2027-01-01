@@ -6,7 +6,8 @@ require_relative "system_test_helper"
 
 class MobileSystemTestCase < ActionDispatch::SystemTestCase
   driven_by :cuprite, using: :chrome, screen_size: [375, 667],
-                      options: { headless: ENV["CI"].present? || ENV["HEADLESS"].present?,
+                      options: { name: :cuprite_mobile, # its own browser, or the desktop tests may get a phone screen
+                                 headless: ENV["CI"].present? || ENV["HEADLESS"].present?,
                                  browser_path: ENV.fetch("BROWSER_PATH", nil),
                                  pending_connection_errors: false,
                                  process_timeout: 30,

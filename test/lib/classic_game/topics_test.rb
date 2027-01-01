@@ -33,6 +33,13 @@ module ClassicGame
       assert_includes play(game, "talk to bob about secret"), "wouldn't know"
     end
 
+    test "a topic can have a keyword of more than one word" do
+      game = game_with(ann: { "woods" => topic("The woods.").merge("keywords" => ["dark forest"]) })
+
+      assert_includes play(game, "ask ann about the dark forest"), "The woods."
+      assert_includes play(game, "ask ann about forest"), "The woods."
+    end
+
     private
 
       def topic(text, *leads_to)

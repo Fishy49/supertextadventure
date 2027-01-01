@@ -80,13 +80,17 @@ module ClassicGame
         }
       end
 
+      def direction(word)
+        DIRECTIONS.keys.find { |direction| DIRECTIONS[direction].include?(word) }
+      end
+
       private
 
         def extract_parts(text)
           words = text.split(/\s+/)
 
           # Check for direction-only commands (n, s, e, w, etc.)
-          return [:go, find_direction(words[0]), nil] if words.length == 1 && find_direction(words[0])
+          return [:go, direction(words[0]), nil] if words.length == 1 && direction(words[0])
 
           # Extract verb
           first_word = words.shift
@@ -97,8 +101,7 @@ module ClassicGame
           when :go, :enter, :leave, :climb
             # Remove prepositions for movement
             cleaned_words = words.reject { |w| PREPOSITIONS.include?(w) }
-            direction = find_direction(cleaned_words.first)
-            [verb, direction || cleaned_words.join(" "), nil]
+            [verb, direction(cleaned_words.first) || cleaned_words.join(" "), nil]
 
           when :look, :examine
             # Remove prepositions for observation
@@ -136,15 +139,6 @@ module ClassicGame
         def find_verb(word)
           VERBS.each do |verb, synonyms|
             return verb if synonyms.include?(word)
-          end
-          nil
-        end
-
-        def find_direction(word)
-          return nil if word.nil?
-
-          DIRECTIONS.each do |direction, synonyms|
-            return direction if synonyms.include?(word)
           end
           nil
         end

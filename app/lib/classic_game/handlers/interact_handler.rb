@@ -64,11 +64,11 @@ module ClassicGame
         end
 
         def handle_talk_topic(npc_id, npc_def, dialogue, topic_name)
-          topics = dialogue["topics"]
-          return handle_no_topic_match(npc_def, dialogue) unless topics
+          topics = dialogue["topics"] || {}
+          topic_id = Naming.find(topics, topic_name)
+          return failure("#{npc_def['name']} doesn't know anything about that.") unless topic_id
 
-          topic_id, topic = find_topic_by_keyword(topics, topic_name)
-          return handle_no_topic_match(npc_def, dialogue) unless topic
+          topic = topics[topic_id]
 
           # Check leads_to locking
           if topic_locked_by_leads_to?(npc_id, topic_id, topics)
@@ -110,22 +110,6 @@ module ClassicGame
           success(response)
         end
 
-        def find_topic_by_keyword(topics, input)
-          input_words = input.downcase.split(/\s+/)
-
-          # Try keyword match
-          topics.each do |topic_id, topic_def|
-            keywords = topic_def["keywords"] || []
-            return [topic_id, topic_def] if input_words.any? { |word| keywords.any? { |kw| kw.downcase == word } }
-          end
-
-          # Fall back to exact topic key match
-          topic_def = topics[input.downcase]
-          return [input.downcase, topic_def] if topic_def
-
-          [nil, nil]
-        end
-
         def topic_locked_by_leads_to?(npc_id, topic_id, topics)
           return false if state.get_flag("dialogue_unlocked_#{npc_id}_#{topic_id}")
           # Set by dice rolls, and in games saved before the flag named the NPC
@@ -145,10 +129,6 @@ module ClassicGame
             step = followups.call(step) - found
           end
           found
-        end
-
-        def handle_no_topic_match(npc_def, _dialogue)
-          failure("#{npc_def['name']} doesn't know anything about that.")
         end
 
         def handle_give(item_target, npc_target)

@@ -54,7 +54,7 @@ module ClassicGame
 
           # First check if using item on an exit (by direction or keyword)
           if modifier
-            exit_direction = find_exit_by_keyword_or_direction(modifier)
+            exit_direction = find_exit(modifier)
             if exit_direction && !unlocks?(item_def["on_use"], exit_here(exit_direction))
               return handle_use_on_exit(item_id, item_def, exit_direction)
             end
@@ -106,9 +106,9 @@ module ClassicGame
         # The target must be here and be what the flag unlocks. A flag that
         # unlocks no exit or container may be used on anything that is here.
         def unlock_target?(use_action, name)
-          direction = find_exit_by_keyword_or_direction(name)
+          direction = find_exit(name)
           target = exit_here(direction) if direction
-          target ||= find_item(name).last || find_npc(name).last || find_creature(name).last
+          target ||= (find_item(name) || find_npc(name) || find_creature(name))&.last
           return false unless target
 
           unlocks?(use_action, target) || all_locks.none? { |lock| unlocks?(use_action, lock) }

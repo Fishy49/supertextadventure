@@ -7,7 +7,7 @@ module ClassicGame
         return failure("Go where?") if command[:target].blank?
 
         # Get exit from current room
-        direction = find_exit_by_keyword_or_direction(command[:target])
+        direction = find_exit(command[:target])
         exit_data = direction && room.dig("exits", direction)
         return failure("You can't go that way.") unless exit_data
 

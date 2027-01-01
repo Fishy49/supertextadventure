@@ -127,7 +127,7 @@ module ClassicGame
         def talk_targets_creature?(command, creature_id, creature_def)
           # "talk to X" puts X in the modifier, "ask X about Y" in the target
           typed = command[:target].presence || command[:modifier]
-          typed == creature_id || Naming.called?(creature_def, typed)
+          Naming.find({ creature_id => creature_def }, typed).present?
         end
 
         def get_handler(verb, state:, player_id:)

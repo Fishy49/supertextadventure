@@ -32,59 +32,34 @@ module ClassicGame
         state.room_state(room_id)
       end
 
-      def find_exit_by_keyword_or_direction(target)
-        target_lower = target.to_s.downcase
+      def find_exit(typed)
         exits = room["exits"] || {}
-
-        # First, check if it's a direct direction match
-        exits.each_key do |direction|
-          return direction if direction.to_s.downcase == target_lower
-        end
-
-        # Then check exit keywords, an exact one before one that only shares words
-        keywords = exits.transform_values { |exit_data| exit_data.is_a?(Hash) ? Array(exit_data["keywords"]) : [] }
-        named = keywords.find { |_, words| words.any? { |word| word.downcase == target_lower } } ||
-                keywords.find { |_, words| Naming.called?({ "keywords" => words }, target_lower) }
-        return named.first if named
-
-        # Finally, check if it's a common direction abbreviation
-        direction_map = {
-          "n" => "north", "s" => "south", "e" => "east", "w" => "west",
-          "ne" => "northeast", "nw" => "northwest", "se" => "southeast", "sw" => "southwest",
-          "u" => "up", "d" => "down"
-        }
-
-        if direction_map[target_lower]
-          full_direction = direction_map[target_lower]
-          return full_direction if exits.key?(full_direction) || exits.key?(full_direction.to_sym)
-        end
-
-        nil
+        way = Naming.find(exits.transform_values { |exit| exit.is_a?(Hash) ? exit : {} }, typed) ||
+              CommandParser.direction(typed).to_s
+        way if exits.key?(way)
       end
 
-      # Find an item in reach by ID or name, or only among the given item IDs
-      def find_item(name_or_id, among: items_in_reach)
-        find_thing(name_or_id, among, world["items"])
+      # All of these give the id and the definition, or nil
+      def find_item(typed, among: items_in_reach)
+        find_thing("items", among, typed)
       end
 
-      def find_carried_item(name_or_id)
-        find_item(name_or_id, among: player["inventory"])
+      def find_carried_item(typed)
+        find_thing("items", player["inventory"], typed)
       end
 
-      # NPCs and creatures are only ever looked for in the current room
-      def find_npc(name_or_id)
-        find_thing(name_or_id, here["npcs"], world["npcs"])
+      def find_npc(typed)
+        find_thing("npcs", here["npcs"], typed)
       end
 
-      def find_creature(name_or_id)
-        find_thing(name_or_id, here["creatures"], world["creatures"])
+      def find_creature(typed)
+        find_thing("creatures", here["creatures"], typed)
       end
 
-      def find_thing(name_or_id, ids, definitions)
-        return [nil, nil] if name_or_id.blank?
-
-        present = Array(ids).filter_map { |id| [id, definitions[id]] if definitions&.dig(id) }
-        present.assoc(name_or_id) || present.find { |_, thing| Naming.called?(thing, name_or_id) } || [nil, nil]
+      def find_thing(kind, ids, typed)
+        things = (world[kind] || {}).slice(*ids)
+        id = Naming.find(things, typed)
+        [id, things[id]] if id
       end
 
       def items_in_reach

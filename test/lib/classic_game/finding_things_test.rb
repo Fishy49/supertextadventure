@@ -59,6 +59,18 @@ module ClassicGame
       assert_equal "You take the Brass Key.", play(@game, "TAKE THE SHINY BRASS KEY")
     end
 
+    test "an exact name or keyword wins over one that only shares a word" do
+      game = build_game(world_data: build_world(
+        rooms: { "attic" => { "name" => "Attic", "description" => "Dry.", "exits" => {}, "items" => %w[ring key lamp] } },
+        items: { "ring" => { "name" => "Key Ring" }, "key" => { "name" => "Key" },
+                 "lamp" => { "name" => "Lamp", "keywords" => ["key light"] } }
+      ))
+
+      assert_equal "You take the Key.", play(game, "take key")
+      assert_equal "You take the Key Ring.", play(game, "take ring")
+      assert_equal "You take the Lamp.", play(game, "take light")
+    end
+
     test "a name with a small word in it can be typed in full" do
       bag = { "name" => "Bag of Holding" }
       game = build_game(world_data: build_world(rooms: { "den" => { "name" => "Den", "description" => "Dark.", "items" => ["bag"] } },

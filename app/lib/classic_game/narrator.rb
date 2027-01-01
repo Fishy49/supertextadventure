@@ -36,6 +36,17 @@ module ClassicGame
       "arrived" => [nil, "%<player>s arrives."],
       "npc_left" => ["The %<npc>s leaves."],
       "npc_arrived" => ["The %<npc>s arrives."],
+      "provoked" => ["The %<creature>s attacks you!", "The %<creature>s attacks %<player>s!"],
+      "engaged" => ["You engage the %<creature>s in combat!", "%<player>s engages the %<creature>s in combat!"],
+      "struck" => ["You strike the %<creature>s for %<damage>s damage!",
+                   "%<player>s strikes the %<creature>s for %<damage>s damage!"],
+      "guarded" => ["You raise your guard!", "%<player>s stands guard!"],
+      "hurt" => [nil, "The %<creature>s hits %<player>s for %<damage>s damage!"],
+      "slain" => ["The %<creature>s collapses!", "%<player>s defeats the %<creature>s!"],
+      "fled" => ["The %<creature>s watches you retreat.", "%<player>s flees from the %<creature>s."],
+      "died" => ["=== GAME OVER ===\nYou have been defeated by the %<creature>s!\n\nType RESTART to try again.",
+                 "%<player>s has been defeated by the %<creature>s!"],
+      "fight_over" => ["The %<creature>s is gone. The fight is over."],
       "exit_shown" => ["A new exit is revealed: %<exit>s."] * 2,
       "inventory" => ["Thine inventory is innith thine sidebar!"],
       "examined" => ["You see nothing special about that."],
@@ -50,6 +61,16 @@ module ClassicGame
       "restart_cancelled" => ["Restart cancelled. The game continues..."]
     }.freeze
 
+    # How a creature hits back, after what the player did
+    BLOWS = {
+      "engaged" => "The %<creature>s strikes first!\nThe creature deals %<damage>s damage!",
+      "struck" => "The %<creature>s retaliates for %<damage>s damage!",
+      "guarded" => "The %<creature>s attacks but you block most of the damage!\nYou take %<damage>s damage.",
+      "cornered" => "You try to flee but the %<creature>s blocks your escape!\n" \
+                    "The creature attacks you for %<damage>s damage!",
+      "used" => "The %<creature>s attacks for %<damage>s damage!"
+    }.freeze
+
     REFUSALS = {
       "go_where" => "Go where?",
       "take_what" => "Take what?",
@@ -59,6 +80,7 @@ module ClassicGame
       "close_what" => "Close what?",
       "put_what" => "Put what in what?",
       "examine_what" => "Examine what?",
+      "attack_what" => "Attack what?",
       "talk_to_whom" => "Talk to whom?",
       "give_what" => "Give what to whom?",
       "no_exit" => "You can't go that way.",
@@ -85,6 +107,9 @@ module ClassicGame
       "not_talking" => "%<npc>s doesn't seem interested in talking.",
       "no_answer" => "%<npc>s doesn't know anything about that.",
       "not_wanted" => "%<npc>s doesn't want that.",
+      "no_creature" => "You don't see that creature here.",
+      "fighting" => "In combat, you can: ATTACK, DEFEND, FLEE, USE [item], or EXAMINE/INVENTORY/LOOK",
+      "no_use_in_fight" => "You can't use that in combat.",
       "broken_dice" => "Invalid world data: dice roll missing on_success or on_failure.",
       "nothing_to_roll" => "Nothing to roll for.",
       "roll_first" => "You need to ROLL first. Type ROLL to roll the dice.",
@@ -114,6 +139,10 @@ module ClassicGame
       when "used" then told(event["healed"] ? "healed" : "used")
       when "opened" then opened
       when "gave" then gave
+      when "engaged" then engaged
+      when "hurt" then mine ? hurt : told
+      when "slain" then [told, listing("The creature drops", event["loot"])].compact.join("\n")
+      when "fled" then mine ? "You flee from combat!\n#{told}" : told
       when "said" then said
       when "examined" then examined
       when "attempted" then "#{told}\nType ROLL to roll the dice."
@@ -141,6 +170,20 @@ module ClassicGame
 
       def listing(label, things)
         "#{label}: #{things.pluck('name').join(', ')}" if things.any?
+      end
+
+      def engaged
+        return told unless mine && event["first"]
+
+        "#{told}\n\nYou strike first! What do you do?\nCommands: ATTACK, DEFEND, FLEE, USE [item]"
+      end
+
+      def hurt
+        blow = fill(BLOWS.fetch(event["after"]))
+        return blow if event["health"].zero?
+
+        "#{blow}\nYour health: #{event['health']}/#{event['max_health']}\n\n" \
+          "What do you do? (ATTACK, DEFEND, FLEE, USE [item])"
       end
 
       def gave

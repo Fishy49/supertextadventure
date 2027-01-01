@@ -44,10 +44,6 @@ module ClassicGame
       world.dig("meta", "starting_room") || world["rooms"]&.keys&.first
     end
 
-    def names(kind, ids)
-      ids.map { |id| world.dig(kind, id, "name") || id }
-    end
-
     def thing(kind, id)
       { "id" => id, "name" => world.dig(kind, id, "name") || id }
     end

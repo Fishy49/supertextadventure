@@ -65,9 +65,9 @@ module ClassicGame
         id = here["creatures"].find { |creature_id| attacks?(creature_id, command) }
         return [] unless id
 
-        creature = world.dig("creatures", id)
         fight = Handlers::CombatHandler.new(state: state, player_id: player_id).handle({ verb: :attack, target: id })
-        success(creature["aggro_text"] || "The #{creature['name']} attacks you!") + fight
+        [event("provoked", creature: state.thing("creatures", id), text: world.dig("creatures", id, "aggro_text")),
+         *fight]
       end
 
       def attacks?(creature_id, command)

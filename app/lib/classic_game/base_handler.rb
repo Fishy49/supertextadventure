@@ -119,13 +119,5 @@ module ClassicGame
       def refuse(reason, **facts)
         [event("refused", reason: reason.to_s, **facts)]
       end
-
-      def success(message)
-        [event("text", text: message)]
-      end
-
-      def failure(message)
-        [event("refused", text: message)]
-      end
   end
 end

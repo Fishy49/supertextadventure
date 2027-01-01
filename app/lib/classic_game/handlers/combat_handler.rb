@@ -7,15 +7,15 @@ module ClassicGame
     class CombatHandler < BaseHandler
       def handle(command)
         return engage(command[:target]) unless creature_id
-        return end_without_creature unless here["creatures"].include?(creature_id)
+        return fight_over unless here["creatures"].include?(creature_id)
 
         case command[:verb]
         when :attack then attack
-        when :defend then defend
+        when :defend then [fight("guarded"), *creature_strikes("guarded")]
         when :flee then flee
         when :use then use(command[:target])
         when :inventory, :examine, :look then ExamineHandler.new(state: state, player_id: player_id).handle(command)
-        else failure("In combat, you can: ATTACK, DEFEND, FLEE, USE [item], or EXAMINE/INVENTORY/LOOK")
+        else refuse(:fighting)
         end
       end
 
@@ -29,88 +29,63 @@ module ClassicGame
           world.dig("creatures", creature_id)
         end
 
-        def name
-          creature["name"]
+        def fight(type, **facts)
+          event(type, creature: state.thing("creatures", creature_id), **facts)
         end
 
         # Whoever rolls higher strikes first
         def engage(target)
-          return failure("Attack what?") if target.blank?
+          return refuse(:attack_what) if target.blank?
 
-          id, found = find_creature(target)
-          return failure("You don't see that creature here.") unless found
+          id, = find_creature(target)
+          return refuse(:no_creature) unless id
 
           player["fighting"] = id
           mine, its = Array.new(2) { state.rand(1..20) }
-          if mine >= its
-            return success("You engage the #{name} in combat!\n\nYou strike first! What do you do?\n" \
-                           "Commands: ATTACK, DEFEND, FLEE, USE [item]")
-          end
+          return [fight("engaged", first: true)] if mine >= its
 
-          creature_strikes do |damage|
-            "You engage the #{name} in combat!\n\nThe #{name} strikes first!\nThe creature deals #{damage} damage!\n"
-          end
+          [fight("engaged", first: false), *creature_strikes("engaged")]
         end
 
         def attack
           damage = blow(5 + (worn("weapon_damage").max || 0), creature["defense"] || 0)
           return creature_dies if state.wound(creature_id, damage).zero?
 
-          creature_strikes do |answer|
-            "You strike the #{name} for #{damage} damage!\n\nThe #{name} retaliates for #{answer} damage!\n"
-          end
-        end
-
-        def defend
-          creature_strikes(guard: 3) do |damage|
-            "You raise your guard!\n\nThe #{name} attacks but you block most of the damage!\n" \
-              "You take #{damage} damage. "
-          end
+          [fight("struck", damage: damage), *creature_strikes("struck")]
         end
 
         def flee
-          if state.rand(1..100) > 50
-            return creature_strikes do |damage|
-              "You try to flee but the #{name} blocks your escape!\nThe creature attacks you for #{damage} damage!\n"
-            end
-          end
+          return creature_strikes("cornered") if state.rand(1..100) > 50
 
-          watched = creature["on_flee_msg"] || "The #{name} watches you retreat."
+          fled = fight("fled", text: creature["on_flee_msg"])
           player.delete("fighting")
-          success("You flee from combat!\n#{watched}")
+          [fled]
         end
 
         def use(target)
-          return failure("Use what?") if target.blank?
+          return refuse(:use_what) if target.blank?
 
-          item_id, item = find_carried_item(target)
-          return failure("You don't have that item.") unless item
+          item_id, item_def = find_carried_item(target)
+          return refuse(:no_such_item) unless item_def
 
-          effect = item["combat_effect"]
-          return failure("You can't use that in combat.") unless effect
+          effect = item_def["combat_effect"]
+          return refuse(:no_use_in_fight) unless effect
 
           healed = state.heal(player_id, effect["amount"] || 10)
-          use_up(item_id) if item.fetch("consumable", true)
-          creature_strikes do |damage|
-            "You use the #{item['name']}!\nYou recover #{healed} health!\n\nThe #{name} attacks for #{damage} damage!\n"
-          end
+          use_up(item_id) if item_def.fetch("consumable", true)
+          [event("used", item: item(item_id), healed: healed), *creature_strikes("used")]
         end
 
-        # The creature's turn. The block tells it, given the damage.
-        def creature_strikes(guard: 0)
-          damage = blow(creature["attack"] || 5, worn("defense_bonus").sum + guard)
-          story = yield damage
+        # The creature's turn, after what the player did
+        def creature_strikes(after)
+          damage = blow(creature["attack"] || 5, worn("defense_bonus").sum + (after == "guarded" ? 3 : 0))
           health = state.hurt(player_id, damage)
-          return die(story) if health.zero?
+          hurt = fight("hurt", after: after, damage: damage, health: health, max_health: player["max_health"])
+          return [hurt] if health.positive?
 
-          success("#{story}Your health: #{health}/#{player['max_health']}\n\n" \
-                  "What do you do? (ATTACK, DEFEND, FLEE, USE [item])")
-        end
-
-        def die(story)
-          killer = name
+          died = fight("died")
           player.delete("fighting")
-          failure("#{story}\n=== GAME OVER ===\nYou have been defeated by the #{killer}!\n\nType RESTART to try again.")
+          [hurt, died]
         end
 
         def blow(strength, protection)
@@ -122,29 +97,28 @@ module ClassicGame
         end
 
         # Another player can kill the creature first
-        def end_without_creature
-          gone = "The #{name} is gone. The fight is over."
+        def fight_over
+          over = fight("fight_over")
           player.delete("fighting")
-          success(gone)
+          [over]
         end
 
         def creature_dies
-          lines = [creature["on_defeat_msg"] || "The #{name} collapses!"]
           loot = creature["loot"] || []
           here["items"].concat(loot)
-          lines << "The creature drops: #{state.names('items', loot).join(', ')}" if loot.any?
-          lines.concat(shown_by(creature["sets_flag_on_defeat"])) if creature["sets_flag_on_defeat"]
+          slain = fight("slain", text: creature["on_defeat_msg"], loot: loot.map { |id| item(id) })
+          shown = creature["sets_flag_on_defeat"] ? shown_by(creature["sets_flag_on_defeat"]) : []
 
           here["creatures"].delete(creature_id)
           player.delete("fighting")
-          success(lines.join("\n"))
+          [slain, *shown]
         end
 
         # Sets the flag and tells of the hidden exits it shows
         def shown_by(flag)
           shown = exits.select { |way, exit| exit["requires_flag"] == flag && !state.exit_visible?(room_id, way) }
           state.set_flag(flag, true)
-          shown.flat_map { |way, exit| ["", exit["reveal_msg"] || "A new passage has been revealed to the #{way}."] }
+          shown.map { |way, exit| event("exit_shown", exit: way, text: exit["reveal_msg"]) }
         end
     end
   end

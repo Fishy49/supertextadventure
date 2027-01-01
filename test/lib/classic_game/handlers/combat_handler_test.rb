@@ -107,7 +107,7 @@ class CombatHandlerTest < ActiveSupport::TestCase
     game = in_combat_game(world: world, creature_id: "knight", creature_health: 999, player_health: 1)
     result = handle(game, "attack")
 
-    assert_not result[:success]
+    assert game.dead?(USER_ID)
     assert_includes result[:response], "GAME OVER"
   end
 

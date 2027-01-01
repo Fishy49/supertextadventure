@@ -10,14 +10,15 @@ module ClassicGame
     setup do
       exits = { "north" => "hall", "west" => { "to" => "attic", "hidden" => true },
                 "east" => { "to" => "attic", "use_item" => "key", "on_unlock" => "The key turns with a groan." } }
-      win = { "message" => "The lid pops open." }
+      win = { "message" => "The lid pops open.", "sets_flag" => "popped" }
       crow = { "name" => "Crow", "health" => 9, "description" => "It stares." }
       cook = { "name" => "Cook", "description" => "Round and red.", "accepts_item" => "gem", "gives_item" => "key",
                "dialogue" => { "greeting" => "Hungry?", "topics" => { "soup" => { "text" => "Too salty.", "leads_to" => ["salt"] }, "salt" => { "text" => "Hm." } } } }
+      guard = { "name" => "Guard", "description" => "Stiff.", "dialogue" => { "topics" => { "king" => { "requires_flag" => "trusted" } } } }
       @game = build_game(world_data: build_world(
-        npcs: { "cook" => cook }, creatures: { "crow" => crow },
+        npcs: { "cook" => cook, "guard" => guard }, creatures: { "crow" => crow },
         rooms: { "cellar" => { "name" => "Cellar", "description" => "Damp.", "exits" => exits, "items" => %w[lamp rope lever statue],
-                               "npcs" => ["cook"], "creatures" => ["crow"] },
+                               "npcs" => %w[cook guard], "creatures" => ["crow"] },
                  "hall" => { "name" => "Hall", "description" => "Long.", "exits" => { "south" => "cellar" } },
                  "attic" => { "name" => "Attic", "description" => "Dusty.", "exits" => {} } },
         items: { "lamp" => { "name" => "Lamp" }, "rope" => { "name" => "Rope" }, "key" => { "name" => "Key" },
@@ -60,7 +61,7 @@ module ClassicGame
     end
 
     test "looking around is private" do
-      assert_told "look", "=== Cellar ===\n\nDamp.\n\nYou see: Lamp, Rope, Lever, Statue\n\nPresent: Cook\n\nCreatures: Crow\n\n" \
+      assert_told "look", "=== Cellar ===\n\nDamp.\n\nYou see: Lamp, Rope, Lever, Statue\n\nPresent: Cook, Guard\n\nCreatures: Crow\n\n" \
                           "Also here: Bob\n\nExits: NORTH, EAST", ""
     end
 
@@ -74,6 +75,8 @@ module ClassicGame
     test "what a player learns is private" do
       assert_told "talk to cook", 'Cook says: "Hungry?"', ""
       assert_told "ask cook about soup", "Cook says: \"Too salty.\"\n\nYou could ask about: salt.", ""
+      assert_told "talk to guard", "Guard nods at you.", ""
+      assert_told "ask guard about king", "Guard says: \"I wouldn't know anything about that.\"", ""
       assert_told "talk to crow", "It has no clue what you're saying.", ""
       assert_told "examine cook", "Round and red.", ""
       assert_told "examine box", "You see nothing special about that.", ""
@@ -87,6 +90,46 @@ module ClassicGame
       assert_told "examine map", "Old.", ""
     end
 
+    test "a fight is seen by everyone in the room, and only the fighter is asked what to do" do
+      ask = "What do you do? (ATTACK, DEFEND, FLEE, USE [item])"
+      @game.player_state(1).merge!("health" => 100, "max_health" => 100)
+      @game.world["creatures"]["crow"].merge!("health" => 1000, "attack" => 3, "aggro_text" => "Caw!", "hostile" => true)
+
+      events = type("inventory")
+      assert_equal "Thine inventory is innith thine sidebar!\n\nCaw!\n\nYou engage the Crow in combat!", told(events, 1)[:response][0, 78]
+      assert_match(/\AThe Crow attacks Ann!\n\nAnn engages the Crow in combat!/, told(events, 2)[:response])
+
+      assert_fight "attack", %r{\AYou strike the Crow for \d damage!\n\nThe Crow retaliates for \d damage!\nYour health: \d+/100},
+                   /\AAnn strikes the Crow for \d damage!\n\nThe Crow hits Ann for \d damage!\z/
+      assert_includes told(type("defend"), 1)[:response], "You raise your guard!\n\nThe Crow attacks but you block most of the damage!"
+      assert_fight "use potion", /\AYou can't use that in combat\.\z/, /\A\z/
+      assert_fight "defend", /#{Regexp.escape(ask)}\z/, /\AAnn stands guard!\n\nThe Crow hits Ann for \d damage!\z/
+      events = type("flee") until events.last["type"] == "fled"
+      assert_equal(["You flee from combat!\nThe Crow watches you retreat.", "Ann flees from the Crow.", ""],
+                   [1, 2, 3].map { |id| told(events, id)[:response] })
+    end
+
+    test "the end of a fight is seen by everyone in the room" do
+      @game.world["creatures"]["crow"]["loot"] = ["gem"]
+      @game.player_state(1).merge!("fighting" => "crow", "health" => 100)
+      @game.player_state(2)["fighting"] = "crow"
+      @game.data["creature_health"]["crow"] = 1
+
+      assert_told "attack", "The Crow collapses!\nThe creature drops: Gem", "Ann defeats the Crow!\nThe creature drops: Gem"
+      over = execute_engine(@game, FakeUser.new(2), "attack")[:events]
+      assert_equal(["", "The Crow is gone. The fight is over."], [1, 2].map { |id| told(over, id)[:response] })
+    end
+
+    test "a death is seen by everyone in the room" do
+      @game.player_state(1).merge!("fighting" => "crow", "health" => 1)
+
+      events = type("defend")
+
+      assert_includes told(events, 1)[:response], "\n\n=== GAME OVER ===\nYou have been defeated by the Crow!\n\nType RESTART to try again."
+      assert_match(/Ann has been defeated by the Crow!\z/, told(events, 2)[:response])
+      assert_equal "", told(events, 3)[:response]
+    end
+
     test "an attempt is private, the dice are for everyone and the outcome is private again" do
       assert_told "use pick", "You attempt the action... Roll to determine the outcome.\nType ROLL to roll the dice.", ""
 
@@ -95,6 +138,8 @@ module ClassicGame
       assert_equal %w[dice modifiers], events.first.keys - %w[type seen_by player]
       assert_match(/\AYou rolled a \d+\. Success!\nThe lid pops open\.\z/, told(events, 1)[:response])
       assert_equal "", told(events, 2)[:response]
+
+      assert_told "use pick", "Nothing happens.", ""
     end
 
     test "a refusal and talk about the game are private" do
@@ -119,6 +164,13 @@ module ClassicGame
 
       def type(text)
         execute_engine(@game, FakeUser.new(1), text)[:events]
+      end
+
+      def assert_fight(text, ann, bob)
+        events = type(text)
+        assert_match(ann, told(events, 1)[:response])
+        assert_match(bob, told(events, 2)[:response])
+        assert_equal "", told(events, 3)[:response]
       end
 
       def assert_told(text, ann, bob, cid = "")

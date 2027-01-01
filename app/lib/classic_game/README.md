@@ -8,18 +8,21 @@ A complete text adventure game engine for creating classic dungeon-crawl and exp
 
 1. **World** - The template: rooms, items, NPCs, creatures
 2. **State** - One game as plain data, with a copy of its world and the seed of its dice
-3. **Engine** - `Engine.execute(state:, player_id:, command_text:)` gives the answer and the new state
+3. **Engine** - `Engine.execute(state:, player_id:, command_text:)` gives the events and the new state
 4. **CommandParser** - Turns typed text into a verb, a target and a modifier
 5. **Turn** - Decides what a command may do now and what it sets in motion
-6. **Handlers** - What each kind of command does
+6. **Handlers** - What each kind of command does, as a list of events
+7. **Event** - One thing that happened, as plain data, with who may see it
+8. **Narrator** - The only place that puts events into words, for one reader
+9. **View** - What one player can see and do now. Everything that shows a game reads this
 
 The engine reads and writes no database, clock or global randomness. The same
 state and the same command always give the same result.
 
 ### Data Flow
 
-`ClassicCommandJob` locks the game row, calls the engine with `game.state` and
-saves the new state once.
+`ClassicCommandJob` locks the game row. `ClassicPlay` calls the engine with
+`game.state`, saves the new state once and gives each player their own story.
 
 ## World Definition Format
 

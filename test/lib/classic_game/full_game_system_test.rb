@@ -33,6 +33,7 @@ class FullGameSystemTest < ActiveSupport::TestCase
     phase_verification(game, user)
     phase_flee(game, user)
     phase_death_and_restart(game, user)
+    phase_two_players(game, user)
   end
 
   private
@@ -555,5 +556,22 @@ class FullGameSystemTest < ActiveSupport::TestCase
       assert_equal 10, game.player_state(USER_ID)["health"]
       assert_empty game.player_state(USER_ID)["inventory"]
       assert_includes game.room_state("cave")["creatures"], "troll"
+    end
+
+    # Phase 13: a second player sees what happens in the room, and only that
+    def phase_two_players(game, user)
+      game.seat(USER_ID => "Ann", 43 => "Bob")
+      seen = ->(command) { told(ex(game, user, command)[:events], 43)[:response] }
+
+      # The merchant may walk by in any of these turns
+      assert_includes seen.call("take old key"), "Ann takes the #{game.world.dig('items', 'old_key', 'name')}."
+      assert_no_match(/says|guide/i, seen.call("talk to guide"))
+      assert_includes seen.call("go east"), "Ann leaves (EAST)."
+      assert_no_match(/===/, seen.call("look"))
+
+      assert_empty ClassicGame::View.of(game, 43)["inventory"]
+      assert_equal(["old_key"], ClassicGame::View.of(game, USER_ID)["inventory"].pluck("id"))
+      assert_includes seen.call("go west"), "Ann arrives."
+      assert_equal(["Ann"], ClassicGame::View.of(game, 43)["room"]["players"].pluck("name"))
     end
 end

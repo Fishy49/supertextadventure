@@ -12,6 +12,7 @@ module ClassicGame
     include Inspect
     include Edit
     include Play
+    include Calls
 
     class Usage < StandardError; end
 
@@ -21,7 +22,7 @@ module ClassicGame
 
     COMMANDS = [
       ["new", "FILE", "Create a world with one starting room", %i[name description]],
-      ["check", "FILE", "Validate the contract and lint for trouble", %i[strict]],
+      ["check", "FILE", "Validate the contract, lint for trouble and search for a way to win", %i[strict seconds]],
       ["show", "FILE [PATH]", "Print a summary, or the JSON at a dotted path", []],
       ["ls", "FILE SECTION", "List rooms, items, npcs, creatures, or flags", %i[in]],
       ["graph", "FILE", "Print every room and its exits", []],
@@ -37,6 +38,9 @@ module ClassicGame
       ["unplace", "FILE ID", "Take an entity out of every room and container", []],
       ["apply", "FILE [OPS]", "Apply a JSON array of operations from a file, or stdin with -", []],
       ["play", "FILE", "Play the world headlessly through the real engine", %i[script commands seed]],
+      ["view", "FILE", "Print what a player sees and can do, as JSON", %i[save player seed]],
+      ["act", "FILE COMMAND", "Play one command; print what the player learns and the new view", %i[save player seed]],
+      ["propose", "FILE CHANGE", "Make a game master's change, or print why not", %i[save player seed]],
       ["explain", "[CODE]", "What a check code means and how to fix it", []],
       ["help", "[COMMAND]", "Show usage", []]
     ].freeze
@@ -45,10 +49,13 @@ module ClassicGame
       name: ["--name NAME", "Display name"],
       description: ["--description TEXT", "Description text"],
       in: ["--in ID", "Room (or container) to place into, or to filter by"],
-      strict: ["--strict", "Exit 1 on warnings too"],
+      strict: ["--strict", "Exit 1 on warnings, dead ends and a goal not proven too"],
+      seconds: ["--seconds N", "How long to search for a win and for dead ends (default 20)"],
       both: ["--both", "Also add the exit back the other way"],
       script: ["--script FILE", "Walkthrough script (commands and expect lines)"],
       commands: ["--commands TEXT", "Commands separated by semicolons"],
+      save: ["--save GAME", "File that keeps the game from one call to the next"],
+      player: ["--player ID", "Who sees or plays (default 1)"],
       seed: ["--seed N", "Random seed for dice and combat (default 1 when scripted)"]
     }.freeze
 

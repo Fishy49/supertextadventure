@@ -6,6 +6,8 @@ class GameUser < ApplicationRecord
   has_many :messages, inverse_of: :game_user, dependent: :nullify
   # has_many :inventory, class_name: "InventoryItem", inverse_of: :game_user, dependent: :destroy
 
+  validates :character_name, presence: true, on: :create
+
   scope :joined, -> { order(id: :asc) }
 
   before_create :check_game_users_count
@@ -14,9 +16,23 @@ class GameUser < ApplicationRecord
   after_create_commit :broadcast_new_player
 
   after_update_commit :create_health_change_event_message, if: :saved_change_to_current_health?
-  after_update_commit :broadcast_updated_player_health, if: :saved_change_to_current_health?
-  after_update_commit :broadcast_updated_player_mute, if: :saved_change_to_can_message?
-  after_update_commit :broadcast_updated_player_active, if: :saved_change_to_active_at?
+  after_update_commit :broadcast_row, if: lambda {
+    saved_change_to_current_health? || saved_change_to_can_message? || saved_change_to_active_at?
+  }
+
+  # What is shown of this player. A classic game knows it, a chat game keeps health here.
+  def view
+    return { "health" => current_health, "max_health" => max_health } unless game.classic?
+
+    ClassicGame::View.of(game.state, user_id)
+  end
+
+  # The row in the list of players is for everyone, the inventory only for its owner.
+  def broadcast_sidebar
+    broadcast_row
+    broadcast_replace_to(game, :messages, user_id, target: "player_inventory_#{user_id}", partial: "/games/inventory",
+                                                   locals: { game_user: self })
+  end
 
   private
 
@@ -43,23 +59,13 @@ class GameUser < ApplicationRecord
 
     def create_health_change_event_message
       game.messages.create(
-        game_user_id: game.created_by,
         event_type: "health_change",
-        event_data: { "previous_health" => current_health_before_last_save, "game_user_id" => id }
+        event_data: { "game_user_id" => id, "previous_health" => current_health_before_last_save,
+                      "current_health" => current_health }
       )
     end
 
-    def broadcast_updated_player_health
-      broadcast_replace_to(game, :players, target: "game_user_#{id}", partial: "/games/player",
-                                           locals: { game_user: self, for_host: false })
-    end
-
-    def broadcast_updated_player_mute
-      broadcast_replace_to(game, :players, target: "game_user_#{id}", partial: "/games/player",
-                                           locals: { game_user: self, for_host: false })
-    end
-
-    def broadcast_updated_player_active
+    def broadcast_row
       broadcast_replace_to(game, :players, target: "game_user_#{id}", partial: "/games/player",
                                            locals: { game_user: self, for_host: false })
       broadcast_replace_to(game, :host_players, target: "game_user_#{id}", partial: "/games/player",

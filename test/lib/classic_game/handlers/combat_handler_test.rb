@@ -46,14 +46,8 @@ class CombatHandlerTest < ActiveSupport::TestCase
     )
   end
 
-  # ─── Guard clause ───────────────────────────────────────────────────────────
-
-  test "fails when player is not in combat" do
-    game = build_game(world_data: @world, player_id: USER_ID)
-    result = handle(game, "attack")
-
-    assert_not result[:success]
-    assert_includes result[:response].downcase, "not in combat"
+  test "attacking without a name asks for one" do
+    assert_equal "Attack what?", handle(build_game(world_data: @world), "attack")[:response]
   end
 
   # ─── ATTACK ─────────────────────────────────────────────────────────────────
@@ -62,16 +56,7 @@ class CombatHandlerTest < ActiveSupport::TestCase
     game = in_combat_game(creature_id: "goblin", creature_health: 50)
     handle(game, "attack")
 
-    # creature_health should be less than 50 after the attack
-    assert game.player_state(USER_ID).dig("combat", "creature_health") < 50
-  end
-
-  test "attack increments round number" do
-    game = in_combat_game(creature_id: "goblin", creature_health: 50)
-    initial_round = game.player_state(USER_ID).dig("combat", "round_number")
-    handle(game, "attack")
-
-    assert_equal initial_round + 1, game.player_state(USER_ID).dig("combat", "round_number")
+    assert_operator game.creature_health("goblin"), :<, 50
   end
 
   test "attack response mentions player damage and creature retaliation" do
@@ -88,7 +73,7 @@ class CombatHandlerTest < ActiveSupport::TestCase
     game = in_combat_game(creature_id: "goblin", creature_health: 1)
     handle(game, "attack")
 
-    assert_nil game.player_state(USER_ID)["combat"]
+    assert_nil game.player_state(USER_ID)["fighting"]
   end
 
   test "defeating creature removes it from the room" do
@@ -122,7 +107,7 @@ class CombatHandlerTest < ActiveSupport::TestCase
     game = in_combat_game(world: world, creature_id: "knight", creature_health: 999, player_health: 1)
     result = handle(game, "attack")
 
-    assert_not result[:success]
+    assert game.dead?(USER_ID)
     assert_includes result[:response], "GAME OVER"
   end
 
@@ -163,12 +148,12 @@ class CombatHandlerTest < ActiveSupport::TestCase
     game = in_combat_game(creature_id: "goblin", creature_health: 50, player_health: 10)
     handle(game, "flee")
 
-    combat = game.player_state(USER_ID)["combat"]
+    fighting = game.player_state(USER_ID)["fighting"]
     health = game.player_state(USER_ID)["health"]
 
     # Either combat was cleared (successful flee) or health decreased (failed flee with damage)
-    assert combat.nil? || health < 10,
-           "Expected either combat cleared or health reduced, got combat=#{combat.inspect}, health=#{health}"
+    assert fighting.nil? || health < 10,
+           "Expected either combat cleared or health reduced, got fighting=#{fighting.inspect}, health=#{health}"
   end
 
   # ─── USE in combat ──────────────────────────────────────────────────────────
@@ -204,23 +189,16 @@ class CombatHandlerTest < ActiveSupport::TestCase
 
     def handle(game, input)
       command = ClassicGame::CommandParser.parse(input)
-      ClassicGame::Handlers::CombatHandler.new(game: game, user_id: USER_ID).handle(command)
+      told(ClassicGame::Handlers::CombatHandler.new(state: game, player_id: USER_ID).handle(command), USER_ID)
     end
 
     def in_combat_game(creature_id:, creature_health:, world: nil, player_health: 10, inventory: [])
       world ||= @world
-      combat_state = {
-        "active" => true,
-        "creature_id" => creature_id,
-        "creature_health" => creature_health,
-        "creature_max_health" => creature_health,
-        "round_number" => 1,
-        "defending" => false
-      }
-      build_game(
+      game = build_game(
         world_data: world, player_id: USER_ID,
-        player_state: player_state_in("arena", health: player_health, max_health: 10,
-                                               inventory: inventory, combat: combat_state)
+        player_state: player_state_in("arena", health: player_health, inventory: inventory, fighting: creature_id)
       )
+      game.data["creature_health"][creature_id] = creature_health
+      game
     end
 end

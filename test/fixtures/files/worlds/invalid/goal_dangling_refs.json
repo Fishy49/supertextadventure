@@ -1,0 +1,26 @@
+{
+  "meta": {
+    "name": "Goal",
+    "description": "A world with a goal.",
+    "starting_room": "start"
+  },
+  "goal": {
+    "item": "crown"
+  },
+  "rooms": {
+    "start": {
+      "name": "Start",
+      "description": "An empty room.",
+      "exits": {
+        "north": "hall"
+      }
+    },
+    "hall": {
+      "name": "Hall",
+      "description": "Long.",
+      "exits": {
+        "south": "start"
+      }
+    }
+  }
+}

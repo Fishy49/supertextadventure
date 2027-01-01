@@ -138,6 +138,15 @@ function referenceErrors(world, refsTable) {
   });
   return out;
 }
+// What is in a container cannot be in two places, and two containers could hold each other
+function containerErrors(world, refsTable) {
+  const places = new Map();
+  walkRefs(world, refsTable, ({ rule, id, segments }) => {
+    if (rule.mode === "place" && rule.kind === "items") places.set(id, (places.get(id) || []).concat(segments.join(".")));
+  });
+  return [...places].filter(([id, paths]) => paths.length > 1 && dig(world, ["items", id, "is_container"]) === true)
+    .map(([id, paths]) => ({ code: "container.placed_twice", path: "items." + id, message: "Container '" + id + "' is in more than one place: " + paths.join(", ") + "." }));
+}
 function dig(obj, keys) { let n = obj; for (const k of keys) { if (!isObj(n)) return undefined; n = n[k]; } return n; }
 
 // ---------- the contract ----------
@@ -164,10 +173,10 @@ export function validateContract(world, contract) {
     const path = err.pointer.replace(/^\//, "").replace(/\//g, ".");
     return { code: schemaCode(err), path, message: schemaMessage(err, path, w) };
   });
-  return schemaErrors.concat(referenceErrors(w, contract.refs));
+  return schemaErrors.concat(referenceErrors(w, contract.refs), containerErrors(w, contract.refs));
 }
 
-export const CONTRACT_CODES = ["schema.invalid", "starting_room.missing", "ref.missing", "topic.missing", "dice.outcomes", "dice.consume_on", "attack_condition.invalid"];
+export const CONTRACT_CODES = ["schema.invalid", "starting_room.missing", "ref.missing", "topic.missing", "dice.outcomes", "dice.consume_on", "attack_condition.invalid", "container.placed_twice"];
 
 // ---------- lint ----------
 
@@ -236,7 +245,7 @@ export function lintWorld(world, contract) {
       const keyField = truthy(ex.use_item) ? "use_item" : "requires"; const key = ex[keyField];
       if (truthy(key) && isObj(items[key]) && !placed.item.has(key)) report("warn", "exit.key_unplaced", base + "." + keyField, "Exit " + d + ' is locked and its key "' + itemName(key) + '" is never placed anywhere.');
       if (truthy(ex.requires_flag) && !flagSet(ex.requires_flag)) report("warn", "exit.flag_never_set", base + ".requires_flag", "Exit " + d + ' is gated on flag "' + ex.requires_flag + '", which nothing ever sets.');
-      if (truthy(ex.use_item) && truthy(ex.requires) && ex.use_item === ex.requires) report("info", "exit.redundant_use_item", base, "Exit " + d + " sets both requires and use_item to the same item; requires alone already lets the player through.");
+      if (truthy(ex.use_item) && truthy(ex.requires) && ex.use_item === ex.requires) report("info", "exit.redundant_use_item", base, "Exit " + d + " sets both requires and use_item to the same item; the player has to USE it, and requires does nothing.");
     }
     if (typeof r.description === "string" && Array.isArray(r.items)) {
       const text = r.description.toLowerCase();
@@ -290,7 +299,7 @@ export function lintWorld(world, contract) {
         const t = topics[tk]; if (!isObj(t)) continue;
         const path = base + ".dialogue.topics." + tk;
         if (!truthy(t.text)) report("warn", "topic.no_text", path, 'Topic "' + tk + '" has no text.');
-        if (!(Array.isArray(t.keywords) && t.keywords.length)) report("warn", "topic.no_keywords", path, 'Topic "' + tk + '" has no keywords, so players cannot ask about it.');
+        if (!(Array.isArray(t.keywords) && t.keywords.length)) report("warn", "topic.no_keywords", path, 'Topic "' + tk + '" has no keywords, so players can ask about it only by typing its exact key.');
         if ((truthy(t.requires_flag) || truthy(t.requires_item)) && !truthy(t.locked_text)) report("info", "topic.gated_without_locked_text", path, 'Topic "' + tk + '" is gated but has no locked_text.');
       }
     }

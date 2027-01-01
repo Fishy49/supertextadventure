@@ -23,7 +23,6 @@ module Games
           end
         else
           format.html { render :edit, status: :unprocessable_content }
-          format.json { render json: @game.errors, status: :unprocessable_content }
         end
       end
     end

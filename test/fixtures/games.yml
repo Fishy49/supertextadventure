@@ -7,9 +7,6 @@ one:
   game_type: MyString1
   created_by: 1
   status: MyString1
-  opened_at: 2022-01-11 23:35:17
-  closed_at: 2022-01-11 23:35:17
-  is_friends_only: false
   max_players: 1
 
 two:
@@ -18,9 +15,6 @@ two:
   game_type: MyString2
   created_by: 1
   status: MyString2
-  opened_at: 2022-01-11 23:35:17
-  closed_at: 2022-01-11 23:35:17
-  is_friends_only: false
   max_players: 1
 
 classic_open:
@@ -29,13 +23,6 @@ classic_open:
   game_type: "classic"
   created_by: 1
   status: "open"
-  is_friends_only: false
   max_players: 4
   world: qa_test_world
-  game_state: <%= {
-    "world_snapshot" => TestSupport::QaWorldData.data,
-    "player_states" => {},
-    "room_states" => {},
-    "global_flags" => {},
-    "container_states" => {}
-  }.to_json %>
+  game_state: <%= ClassicGame::State.start(TestSupport::QaWorldData.data, seed: 1).data.to_json %>

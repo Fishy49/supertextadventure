@@ -1,7 +1,7 @@
 <h1 class="text-4xl pb-4 border-b border-dashed border-terminal-dim">World Structure</h1>
 
 <p class="text-2xl pt-6 pb-4">
-  The world data is a single JSON object with five top-level keys. This is the root document that defines your entire game.
+  The world data is a single JSON object with five top-level keys, and a sixth, <code class="text-terminal-bright">goal</code>, if the game can be won. This is the root document that defines your entire game.
 </p>
 
 <h2 id="schema" class="doc-section text-3xl pt-6 pb-3 border-b border-terminal-dim">Schema</h2>
@@ -12,6 +12,10 @@
     <span class="key">"description"</span>: <span class="str">"A short quest..."</span>, <span class="comment">// Required - game description</span>
     <span class="key">"starting_room"</span>: <span class="str">"room_id"</span>,   <span class="comment">// Required - where the player begins</span>
     <span class="key">"version"</span>: <span class="str">"1.0"</span>              <span class="comment">// Optional - version identifier</span>
+  },
+  <span class="key">"goal"</span>: {
+    <span class="key">"flag"</span>: <span class="str">"crown_returned"</span>,      <span class="comment">// Optional - what wins the game</span>
+    <span class="key">"text"</span>: <span class="str">"The king is home."</span>
   },
   <span class="key">"rooms"</span>: {
     <span class="str">"room_id"</span>: { <span class="comment">/* room definition */</span> }
@@ -65,6 +69,44 @@
       <td>string</td>
       <td><span class="badge badge-optional">optional</span></td>
       <td>Who wrote the world. Informational only.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="goal" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">goal</h2>
+
+<p class="text-xl pt-4 pb-3">
+  Optional. What wins the game: exactly one of <code class="text-terminal-bright">flag</code>, <code class="text-terminal-bright">room</code> and <code class="text-terminal-bright">item</code>. The first time it is reached, every player in the game is told. Play goes on, and a restart begins again. A world without a goal plays the same, but nothing can prove that it can be won. With a goal, <code class="text-terminal-bright">bin/world check</code> in the project's repository can: it plays the world in every way that matters, gives the shortest win, and lists where a player can get stuck for good.
+</p>
+
+<table class="doc-table">
+  <thead>
+    <tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>flag</code></td>
+      <td>string</td>
+      <td><span class="badge badge-optional">one of three</span></td>
+      <td>Won when this <a href="/docs/flags-and-state#flags" class="text-terminal-bright hover:underline">flag</a> is set.</td>
+    </tr>
+    <tr>
+      <td><code>room</code></td>
+      <td>string</td>
+      <td><span class="badge badge-optional">one of three</span></td>
+      <td>Won when a living player is in this room.</td>
+    </tr>
+    <tr>
+      <td><code>item</code></td>
+      <td>string</td>
+      <td><span class="badge badge-optional">one of three</span></td>
+      <td>Won when a living player carries this item.</td>
+    </tr>
+    <tr>
+      <td><code>text</code></td>
+      <td>string</td>
+      <td><span class="badge badge-optional">optional</span></td>
+      <td>The ending, told to everyone.</td>
     </tr>
   </tbody>
 </table>

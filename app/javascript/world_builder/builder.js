@@ -1,3 +1,4 @@
+// Frozen pending Rick's decision: fixes only, no new features and no refactoring.
 // STA World Builder: a map-first editor for Classic Game Engine worlds.
 // Mount it into a host element with mountWorldBuilder(root, host); see the host comment below.
 // The same file runs inside the Rails app (via Stimulus) and as the offline page on the static site.

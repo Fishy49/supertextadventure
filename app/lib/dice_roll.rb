@@ -1,26 +1,35 @@
 # frozen_string_literal: true
 
 class DiceRoll
-  VALID_DICE = %w[4 6 8 10 12 20 100].freeze
+  # The sizes app/views/ascii has a drawing for
+  DRAWN_DICE = %w[4 6 8 10 12 20 100].freeze
   attr_accessor :result_dice, :modifiers
 
-  def initialize(argument_string)
-    arguments = argument_string.scan(/(\d{1,2}d\d{1,2})|([-+]\d{1,2})/)
+  def initialize(argument_string, random: Random)
+    arguments = argument_string.scan(/\b(\d{1,2}d\d{1,3})\b|([-+]\d{1,2})/)
     dice_strings = arguments.filter_map(&:first)
     modifiers = arguments.filter_map(&:last)
 
     @modifiers = modifiers.presence || []
-    @result_dice = parse_dice_strings(dice_strings)
+    @result_dice = roll_dice(dice_strings, random)
   end
 
-  def parse_dice_strings(dice_strings)
+  # Dice that have been rolled already
+  def self.of(dice, modifiers)
+    new("").tap do |roll|
+      roll.result_dice = dice
+      roll.modifiers = modifiers
+    end
+  end
+
+  def roll_dice(dice_strings, random)
     rolls = []
 
     dice_strings.each do |dice_string|
       next unless dice_string.include?("d")
 
       count, die = dice_string.split("d")
-      next unless VALID_DICE.include?(die) || count.to_i.zero?
+      next if die.to_i.zero?
 
       rolls << [count, die]
     end
@@ -28,7 +37,7 @@ class DiceRoll
     results = []
     rolls.each do |roll|
       roll.first.to_i.times do
-        results << [rand(1..roll.last.to_i), roll.last]
+        results << [random.rand(1..roll.last.to_i), roll.last]
       end
     end
 

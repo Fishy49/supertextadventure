@@ -10,7 +10,7 @@ class Ability
 
     can :manage, SetupToken if user.is_owner?
 
-    can %i[index list lobby], Game
+    can %i[index lobby], Game
     can :join, Game, status: "open"
     can :manage, Game, host: user
     can :show, Game, { game_users: { user: user } }

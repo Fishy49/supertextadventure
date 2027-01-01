@@ -6,7 +6,8 @@ module ClassicGame
     module Inspect
       EXPLANATIONS = {
         "schema.invalid" => ["The value does not match the world schema at that path.",
-                             "Run bin/world show FILE PATH and compare with public/contract/world.schema.json."],
+                             "Run bin/world show FILE PATH and compare with " \
+                             "app/lib/classic_game/contract/world.schema.json."],
         "starting_room.missing" => ["meta.starting_room is absent or names a room that does not exist.",
                                     "Set it to a real room id: bin/world set FILE meta.starting_room ROOM."],
         "ref.missing" => ["The path names a room, item, npc, or creature that is not defined.",
@@ -18,6 +19,8 @@ module ClassicGame
         "dice.consume_on" => ["consume_on must be failure, success, or any.", "Pick one of those three."],
         "attack_condition.invalid" => ["attack_condition takes exactly one of moves, room_entries, on_talk.",
                                        "Keep a single key. Unknown keys make the creature never attack."],
+        "container.placed_twice" => ["A container may be in one place only: a room, another container, loot or a gift.",
+                                     "Move it: bin/world place FILE ITEM TARGET. Or add a second container."],
         "flag.never_set" => ["Something checks this flag but nothing sets it, so the check can never pass.",
                              "Add sets_flag somewhere (an exit, item on_use, dialogue topic, creature defeat)."],
         "flag.never_checked" => ["A flag is set but nothing reads it.", "Harmless; remove it or gate something on it."],
@@ -25,8 +28,8 @@ module ClassicGame
                                 "Place the key: bin/world place FILE ITEM ROOM."],
         "exit.flag_never_set" => ["The exit is gated on a flag nothing sets.",
                                   "Add a sets_flag that the player can reach."],
-        "exit.redundant_use_item" => ["requires and use_item name the same item, and requires alone is enough.",
-                                      "Drop one of them."],
+        "exit.redundant_use_item" => ["requires and use_item name the same item. It must be used; requires is ignored.",
+                                      "Drop requires, or drop use_item if carrying the item should be enough."],
         "room.unreachable" => ["No chain of exits leads here from the starting room.",
                                "Link it: bin/world link FILE FROM DIRECTION ROOM --both."],
         "room.describes_takeable" => ["The description names an item the player can take, and room text never changes.",
@@ -49,7 +52,8 @@ module ClassicGame
         "dialogue.empty" => ["Dialogue has neither greeting nor default, so talking says nothing.",
                              "Add dialogue.greeting."],
         "topic.no_text" => ["The topic has no text to say.", "Add text."],
-        "topic.no_keywords" => ["Players ask about topics by keyword, and this topic has none.", "Add keywords."],
+        "topic.no_keywords" => ["Players ask about topics by keyword. With none, only the topic's exact key works.",
+                                "Add keywords."],
         "topic.gated_without_locked_text" => ["The topic is gated but has no locked_text.",
                                               "Add locked_text so players learn they are missing something."],
         "npc.gives_without_accepts" => ["gives_item only triggers after accepts_item is given.", "Add accepts_item."],
@@ -60,11 +64,21 @@ module ClassicGame
       }.freeze
 
       def cmd_check(args)
-        file = need(args, 1, "check FILE [--strict] [--json]").first
-        linter = WorldLinter.new(load_world(file))
-        report_check(file, linter)
-        failed = linter.errors.any? || (options[:strict] && linter.warnings.any?)
-        failed ? PROBLEMS : OK
+        file = need(args, 1, "check FILE [--strict] [--seconds N] [--json]").first
+        seconds = options[:seconds]&.to_i
+        answer = Api.check(load_world(file), **(seconds ? { seconds: seconds, states: seconds * 1000 } : {}))
+        levels = answer["problems"].pluck("level")
+        goal = answer["goal"] || {}
+        counts = WorldLinter::LEVELS.index_with { |level| levels.count(level) }
+        if json?
+          emit({ "file" => file, "ok" => answer["valid"], "counts" => counts, **answer.except("valid") })
+        else
+          print_check(file, counts, answer)
+        end
+
+        failed = levels.include?("error") || goal["verdict"] == "not winnable"
+        doubtful = levels.include?("warn") || goal["verdict"] == "not proven" || goal["dead_ends"].present?
+        failed || (options[:strict] && doubtful) ? PROBLEMS : OK
       end
 
       def cmd_show(args)
@@ -83,6 +97,7 @@ module ClassicGame
         out.puts "#{summary['name']} (#{file})"
         out.puts "  #{summary['description']}" if summary["description"].present?
         out.puts "  starting room: #{summary['starting_room']}"
+        out.puts "  goal: #{summary['goal'].except('text').to_a.join(' ')}" if summary["goal"]
         out.puts "  rooms #{summary['counts']['rooms']}, items #{summary['counts']['items']}, " \
                  "npcs #{summary['counts']['npcs']}, creatures #{summary['counts']['creatures']}, " \
                  "flags #{summary['counts']['flags']}"
@@ -162,21 +177,25 @@ module ClassicGame
 
       private
 
-        def report_check(file, linter)
-          problems = linter.problems
-          counts = { "error" => linter.errors.size, "warn" => linter.warnings.size, "info" => linter.infos.size }
-          if json?
-            return emit({ "file" => file, "ok" => linter.errors.empty?, "counts" => counts,
-                          "problems" => problems.map { |p| p.except(:target) } })
-          end
-
+        def print_check(file, counts, answer)
           out.puts "#{file}: #{counts['error']} errors, #{counts['warn']} warnings, #{counts['info']} info"
-          order = WorldLinter::LEVELS
-          problems.sort_by.with_index { |p, i| [order.index(p[:level]), i] }.each { |p| out.puts format_problem(p) }
+          by_level = answer["problems"].group_by { |problem| problem["level"] }
+          by_level.values_at(*WorldLinter::LEVELS).compact.flatten.each do |problem|
+            out.puts format_problem(problem.symbolize_keys)
+          end
+          print_goal(answer["goal"]) if answer["goal"]
         end
 
         def format_problem(problem)
           "  #{problem[:level].ljust(5)} #{problem[:code].ljust(34)} #{problem[:path]}\n        #{problem[:message]}"
+        end
+
+        def print_goal(goal)
+          searched = ": #{goal['states']} states in #{goal['seconds']}s" if goal["states"]
+          stopped = ", stopped by the limit on #{goal['stopped_by']}" if goal["stopped_by"]
+          out.puts "  #{goal['verdict']}#{searched}#{stopped}"
+          out.puts "  shortest win: #{goal['win'].join('; ')}" if goal["win"]
+          goal["dead_ends"]&.each { |commands| out.puts "  dead end: #{commands.join('; ')}" }
         end
 
         def world_summary(world)
@@ -186,7 +205,7 @@ module ClassicGame
           counts["flags"] = WorldPaths.collect_refs(world).select { |r| r.kind == "flag" }.map(&:id).uniq.size
           {
             "name" => meta["name"], "description" => meta["description"], "starting_room" => meta["starting_room"],
-            "counts" => counts,
+            "goal" => world["goal"], "counts" => counts,
             "check" => "#{linter.errors.size} errors, #{linter.warnings.size} warnings, #{linter.infos.size} info"
           }
         end

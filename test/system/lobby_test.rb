@@ -8,7 +8,7 @@ class LobbyTest < ApplicationSystemTestCase
   end
 
   test "browse open games" do
-    visit games_list_url
+    visit tavern_url
     assert_text "Classic Open Game"
   end
 

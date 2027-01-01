@@ -42,7 +42,7 @@ module ClassicGame
     end
 
     def errors
-      @errors ||= schema_errors + reference_errors
+      @errors ||= schema_errors + reference_errors + container_errors
     end
 
     def valid?
@@ -120,7 +120,7 @@ module ClassicGame
         when "flag" then nil
         when "topic" then topic_error(rule, path, value)
         else
-          return nil if world.dig(kind, value).is_a?(Hash)
+          return nil if defined_at?(kind, value)
 
           code = path == "meta.starting_room" ? "starting_room.missing" : "ref.missing"
           { code: code, path: path, message: "#{path} refers to #{SINGULAR[kind]} '#{value}', which is not defined." }
@@ -128,18 +128,28 @@ module ClassicGame
       end
 
       def topic_error(rule, path, value)
-        found = if rule["scope"] == "npc"
-                  npc_id = path.split(".")[1]
-                  world.dig("npcs", npc_id, "dialogue", "topics", value).is_a?(Hash)
-                else
-                  (world["npcs"] || {}).values.any? do |n|
-                    n.is_a?(Hash) && n.dig("dialogue", "topics", value).is_a?(Hash)
-                  end
-                end
-        return nil if found
+        npcs = world["npcs"].is_a?(Hash) ? world["npcs"].keys : []
+        npcs = [path.split(".")[1]] if rule["scope"] == "npc"
+        return nil if npcs.any? { |id| defined_at?("npcs", id, "dialogue", "topics", value) }
 
         { code: "topic.missing", path: path,
           message: "#{path} names dialogue topic '#{value}', which no matching NPC defines." }
+      end
+
+      # What is in a container cannot be in two places, and two containers could hold each other
+      def container_errors
+        placed = WorldPaths.collect_refs(world).select { |ref| ref.mode == "place" && ref.kind == "item" }
+        placed.group_by(&:id).filter_map do |id, refs|
+          next unless refs.many? && defined_at?("items", id) && world["items"][id]["is_container"] == true
+
+          { code: "container.placed_twice", path: "items.#{id}",
+            message: "Container '#{id}' is in more than one place: #{refs.map(&:path).join(', ')}." }
+        end
+      end
+
+      # Like world.dig, which raises when it meets text or a list on the way
+      def defined_at?(*keys)
+        keys.reduce(world) { |node, key| node.is_a?(Hash) ? node[key] : nil }.is_a?(Hash)
       end
   end
 end

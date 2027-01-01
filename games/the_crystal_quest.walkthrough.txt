@@ -44,3 +44,4 @@ give crystal to wizard
 expect flag quest_complete
 expect has spell_book
 expect not has power_crystal
+expect says you have won

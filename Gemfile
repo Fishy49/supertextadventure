@@ -26,9 +26,6 @@ gem "turbo-rails"
 # Hotwire's modest JavaScript framework [https://stimulus.hotwired.dev]
 gem "stimulus-rails"
 
-# Build JSON APIs with ease [https://github.com/rails/jbuilder]
-gem "jbuilder"
-
 # Database-backed adapters for Action Cable and Active Job [https://github.com/rails/solid_cable]
 gem "solid_cable"
 gem "solid_queue"
@@ -44,9 +41,6 @@ gem "bootsnap", require: false
 
 # Use Sass to process CSS
 # gem "sassc-rails"
-
-# Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
-# gem "image_processing", "~> 1.2"
 
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
@@ -87,17 +81,5 @@ gem "view_component", "~> 4.9"
 gem "pagy", "~> 5.10"
 
 gem "cancancan", "~> 3.4"
-
-gem "browser", "~> 5.3"
-
-gem "base64", "~> 0.2.0"
-gem "benchmark", "~> 0.4.0"
-gem "csv", "~> 3.3"
-gem "mutex_m", "~> 0.2.0"
-gem "ostruct", "~> 0.6.1"
-
-gem "openssl", "~> 4.0"
-
-gem "image_processing", "~> 1.14"
 
 gem "json_schemer", "~> 2.5"

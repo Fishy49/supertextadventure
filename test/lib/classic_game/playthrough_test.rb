@@ -24,12 +24,12 @@ module ClassicGame
       assert turn.success
       assert_equal "You take the Rusty Sword.", turn.response
       play.run("north")
-      state = play.state
-      assert_equal "forest_edge", state["room"]
-      assert_equal ["rusty_sword"], state["inventory"]
-      assert_equal 10, state["health"]
+      view = play.view
+      assert_equal "forest_edge", view["room"]["id"]
+      assert_equal ["rusty_sword"], view["inventory"].pluck("id")
+      assert_equal 10, view["health"]
       assert_equal 2, play.transcript.size
-      assert_not state["dead"]
+      assert_equal "free", view["status"]
     end
 
     test "the source world is not mutated by playing" do

@@ -25,10 +25,6 @@ module Dev
         starting_hp: 50
       )
 
-      GameUser.find_or_create_by!(game: game, user: dev_user) do |gu|
-        gu.character_name = "Dev Player"
-      end
-
       session[:dev_game_id] = game.id
 
       redirect_to game_path(id: game.uuid)

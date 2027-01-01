@@ -85,9 +85,28 @@ bin/world check games/my_world.json
 bin/world play games/my_world.json --script games/my_world.walkthrough.txt
 ```
 
-Run `bin/world help` for every command and `bin/world explain` for the check
-codes. Each shipped game in `games/` has a walkthrough script next to it that
-the test suite plays through, so a game that cannot be finished fails CI.
+`check` also plays the world in every way that matters, to prove that its goal
+can be reached and to find where a player can get stuck for good. Run
+`bin/world help` for every command and `bin/world explain` for the check codes.
+Each shipped game in `games/` has a walkthrough script next to it that the test
+suite plays through, so a game that cannot be finished fails CI.
+
+### Getting a world file into the app
+
+```sh
+bin/rails db:seed
+```
+
+This is the one way a file in `games/` reaches the database. `bin/setup` does it
+for a new database; after adding or editing a file, or deploying one, run it
+again. The file then replaces the world of the same name, so change a shipped
+world in its file, not on the Worlds page. Games already being played keep
+their own copy until someone types RESTART.
+
+## World Builder
+
+The in-browser builder (`app/javascript/world_builder/builder.js`) is frozen
+pending Rick's decision: fixes only, no new features and no refactoring.
 
 ## Website and Docs
 

@@ -31,7 +31,7 @@ class OnboardingService
     game = create_game(world)
     return unless game
 
-    create_game_user(game)
+    name_character(game)
     game
   end
 
@@ -58,16 +58,15 @@ class OnboardingService
         starting_hp: 20,
         host_display_name: "The Narrator"
       )
-    rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => e
+    rescue StandardError => e
+      # Without this gift people can still log in and chat
       Rails.logger.error("OnboardingService: Failed to create game: #{e.message}")
+      @user.hosted_games.where(game_state: {}).destroy_all # half made
       nil
     end
 
-    def create_game_user(game)
-      game.game_users.create!(
-        user: @user,
-        character_name: random_character_name
-      )
+    def name_character(game)
+      game.game_user(@user).update!(character_name: random_character_name)
     end
 
     def random_character_name

@@ -2,342 +2,120 @@
 
 module ClassicGame
   module Handlers
+    # A fight between the player and a creature. Others can fight the same
+    # creature: it has one health, kept in the state.
     class CombatHandler < BaseHandler
       def handle(command)
-        # Verify player is actually in combat
-        return failure("You're not in combat!") unless in_combat?
+        return engage(command[:target]) unless creature_id
+        return fight_over unless here["creatures"].include?(creature_id)
 
         case command[:verb]
-        when :attack
-          handle_attack_in_combat
-        when :defend
-          handle_defend
-        when :flee
-          handle_flee
-        when :use
-          handle_use_item(command[:target])
-        when :inventory, :examine, :look
-          # Allow these commands during combat, delegate to appropriate handlers
-          delegate_to_original_handler(command)
-        else
-          failure("In combat, you can: ATTACK, DEFEND, FLEE, USE [item], or EXAMINE/INVENTORY/LOOK")
+        when :attack then attack
+        when :defend then [fight("guarded"), *creature_strikes("guarded")]
+        when :flee then flee
+        when :use then use(command[:target])
+        when :inventory, :examine, :look then ExamineHandler.new(state: state, player_id: player_id).handle(command)
+        else refuse(:fighting)
         end
       end
 
       private
 
-        def handle_attack_in_combat
-          combat = player_state["combat"]
-          creature_id = combat["creature_id"]
-          creature_def = world_snapshot.dig("creatures", creature_id)
-
-          return failure("The creature has vanished!") unless creature_def
-
-          # Calculate player damage
-          player_damage = calculate_player_damage(creature_def)
-
-          # Apply damage to creature
-          combat["creature_health"] -= player_damage
-          combat["creature_health"] = [combat["creature_health"], 0].max
-
-          lines = []
-          lines << "You strike the #{creature_def['name']} for #{player_damage} damage!"
-
-          # Check if creature is defeated
-          return handle_creature_defeat(creature_id, creature_def) if combat["creature_health"] <= 0
-
-          # Creature counterattacks
-          creature_damage = calculate_creature_damage(creature_def, defending: false)
-
-          # Apply damage to player
-          current_health = player_state["health"] || 10
-          current_health -= creature_damage
-          current_health = [current_health, 0].max
-
-          new_player_state = player_state.dup
-          new_player_state["health"] = current_health
-          new_player_state["combat"] = combat
-          new_player_state["combat"]["defending"] = false
-          new_player_state["combat"]["round_number"] += 1
-          update_player_state(new_player_state)
-
-          lines << ""
-          lines << "The #{creature_def['name']} retaliates for #{creature_damage} damage!"
-          lines << "Your health: #{current_health}/#{player_state['max_health'] || 10}"
-
-          # Check if player died
-          return handle_player_death(creature_def) if current_health <= 0
-
-          lines << ""
-          lines << "What do you do? (ATTACK, DEFEND, FLEE, USE [item])"
-
-          success(lines.join("\n"))
+        def creature_id
+          player["fighting"]
         end
 
-        def handle_defend
-          combat = player_state["combat"]
-          creature_id = combat["creature_id"]
-          creature_def = world_snapshot.dig("creatures", creature_id)
-
-          return failure("The creature has vanished!") unless creature_def
-
-          # Set defending flag
-          combat["defending"] = true
-
-          lines = []
-          lines << "You raise your guard!"
-
-          # Creature attacks
-          creature_damage = calculate_creature_damage(creature_def, defending: true)
-
-          # Apply damage to player
-          current_health = player_state["health"] || 10
-          current_health -= creature_damage
-          current_health = [current_health, 0].max
-
-          new_player_state = player_state.dup
-          new_player_state["health"] = current_health
-          new_player_state["combat"] = combat
-          new_player_state["combat"]["defending"] = false # Reset for next turn
-          new_player_state["combat"]["round_number"] += 1
-          update_player_state(new_player_state)
-
-          lines << ""
-          lines << "The #{creature_def['name']} attacks but you block most of the damage!"
-          max_hp = player_state["max_health"] || 10
-          lines << "You take #{creature_damage} damage. Your health: #{current_health}/#{max_hp}"
-
-          # Check if player died
-          return handle_player_death(creature_def) if current_health <= 0
-
-          lines << ""
-          lines << "What do you do? (ATTACK, DEFEND, FLEE, USE [item])"
-
-          success(lines.join("\n"))
+        def creature
+          world.dig("creatures", creature_id)
         end
 
-        def handle_flee
-          combat = player_state["combat"]
-          creature_id = combat["creature_id"]
-          creature_def = world_snapshot.dig("creatures", creature_id)
-
-          return failure("The creature has vanished!") unless creature_def
-
-          # 50% chance to flee
-          if rand(1..100) > 50
-            # Failed to flee - creature gets free attack
-            creature_damage = calculate_creature_damage(creature_def, defending: false)
-
-            current_health = player_state["health"] || 10
-            current_health -= creature_damage
-            current_health = [current_health, 0].max
-
-            new_player_state = player_state.dup
-            new_player_state["health"] = current_health
-            new_player_state["combat"]["defending"] = false
-            new_player_state["combat"]["round_number"] += 1
-            update_player_state(new_player_state)
-
-            lines = []
-            lines << "You try to flee but the #{creature_def['name']} blocks your escape!"
-            lines << "The creature attacks you for #{creature_damage} damage!"
-            lines << "Your health: #{current_health}/#{player_state['max_health'] || 10}"
-
-            # Check if player died
-            return handle_player_death(creature_def) if current_health <= 0
-
-            lines << ""
-            lines << "What do you do? (ATTACK, DEFEND, FLEE, USE [item])"
-
-            return success(lines.join("\n"))
-          end
-
-          # Successfully fled
-          new_player_state = player_state.dup
-          new_player_state["combat"] = nil
-          update_player_state(new_player_state)
-
-          lines = []
-          lines << "You flee from combat!"
-          flee_msg = creature_def["on_flee_msg"] || "The #{creature_def['name']} watches you retreat."
-          lines << flee_msg
-
-          success(lines.join("\n"))
+        def fight(type, **facts)
+          event(type, creature: state.thing("creatures", creature_id), **facts)
         end
 
-        def handle_use_item(item_target)
-          return failure("Use what?") unless item_target
+        # Whoever rolls higher strikes first
+        def engage(target)
+          return refuse(:attack_what) if target.blank?
 
-          # Find the item in inventory
-          item_id, item_def = find_item(item_target)
-          return failure("You don't have that item.") unless item_def
-          return failure("You don't have that item.") unless item?(item_id)
+          id, = find_creature(target)
+          return refuse(:no_creature) unless id
 
-          # Check if item has combat effect
-          combat_effect = item_def["combat_effect"]
-          return failure("You can't use that in combat.") unless combat_effect
+          player["fighting"] = id
+          mine, its = Array.new(2) { state.rand(1..20) }
+          return [fight("engaged", first: true)] if mine >= its
 
-          combat = player_state["combat"]
-          creature_id = combat["creature_id"]
-          creature_def = world_snapshot.dig("creatures", creature_id)
-
-          return failure("The creature has vanished!") unless creature_def
-
-          lines = []
-
-          case combat_effect["type"]
-          when "heal"
-            heal_amount = combat_effect["amount"] || 10
-            current_health = player_state["health"] || 10
-            max_health = player_state["max_health"] || 10
-
-            new_health = [current_health + heal_amount, max_health].min
-            actual_heal = new_health - current_health
-
-            lines << "You use the #{item_def['name']}!"
-            lines << "You recover #{actual_heal} health!"
-
-            # Remove item if consumable
-            new_player_state = player_state.dup
-            new_player_state["health"] = new_health
-
-            if item_def.fetch("consumable", true)
-              new_player_state["inventory"] = (new_player_state["inventory"] || []) - [item_id]
-            end
-
-            # Creature counterattacks
-            creature_damage = calculate_creature_damage(creature_def, defending: false)
-            new_health -= creature_damage
-            new_health = [new_health, 0].max
-            new_player_state["health"] = new_health
-
-            new_player_state["combat"]["defending"] = false
-            new_player_state["combat"]["round_number"] += 1
-            update_player_state(new_player_state)
-
-            lines << ""
-            lines << "The #{creature_def['name']} attacks for #{creature_damage} damage!"
-            lines << "Your health: #{new_health}/#{max_health}"
-
-            # Check if player died
-            return handle_player_death(creature_def) if new_health <= 0
-
-            lines << ""
-            lines << "What do you do? (ATTACK, DEFEND, FLEE, USE [item])"
-
-          else
-            return failure("You can't use that in combat.")
-          end
-
-          success(lines.join("\n"))
+          [fight("engaged", first: false), *creature_strikes("engaged")]
         end
 
-        def calculate_player_damage(creature_def)
-          base_attack = 5
-          weapon_damage = get_weapon_damage(player_state["inventory"] || [])
-          randomness = rand(-2..2)
-          creature_defense = creature_def["defense"] || 0
+        def attack
+          damage = blow(5 + (worn("weapon_damage").max || 0), creature["defense"] || 0)
+          return creature_dies if state.wound(creature_id, damage).zero?
 
-          total_attack = base_attack + weapon_damage + randomness
-          damage = total_attack - creature_defense
-
-          # Minimum 1 damage
-          [damage, 1].max
+          [fight("struck", damage: damage), *creature_strikes("struck")]
         end
 
-        def calculate_creature_damage(creature_def, defending:)
-          creature_attack = creature_def["attack"] || 5
-          randomness = rand(-2..2)
-          player_defense = get_defense_bonus(player_state["inventory"] || [])
+        def flee
+          return creature_strikes("cornered") if state.rand(1..100) > 50
 
-          # Add +3 defense bonus if defending
-          player_defense += 3 if defending
-
-          total_attack = creature_attack + randomness
-          damage = total_attack - player_defense
-
-          # Minimum 1 damage
-          [damage, 1].max
+          fled = fight("fled", text: creature["on_flee_msg"])
+          player.delete("fighting")
+          [fled]
         end
 
-        def handle_creature_defeat(creature_id, creature_def)
-          lines = []
-          defeat_msg = creature_def["on_defeat_msg"] || "The #{creature_def['name']} collapses!"
-          lines << defeat_msg
+        def use(target)
+          return refuse(:use_what) if target.blank?
 
-          # Handle loot
-          loot = creature_def["loot"] || []
-          if loot.any?
-            # Add loot to room
-            new_room_state = current_room_state.dup
-            new_room_state["items"] ||= []
-            new_room_state["items"] += loot
-            new_room_state["modified"] = true
-            update_room_state(player_state["current_room"], new_room_state)
+          item_id, item_def = find_carried_item(target)
+          return refuse(:no_such_item) unless item_def
 
-            loot_names = loot.map do |item_id|
-              world_snapshot.dig("items", item_id, "name") || item_id
-            end
-            lines << "The creature drops: #{loot_names.join(', ')}"
-          end
+          effect = item_def["combat_effect"]
+          return refuse(:no_use_in_fight) unless effect
 
-          # Remove creature from room
-          new_room_state = current_room_state.dup
-          new_room_state["creatures"] = (new_room_state["creatures"] || []) - [creature_id]
-          new_room_state["modified"] = true
-          update_room_state(player_state["current_room"], new_room_state)
-
-          # Clear combat state
-          new_player_state = player_state.dup
-          new_player_state["combat"] = nil
-          update_player_state(new_player_state)
-
-          # Set defeat flag if specified
-          if creature_def["sets_flag_on_defeat"]
-            flag_name = creature_def["sets_flag_on_defeat"]
-            game.set_flag(flag_name, true)
-
-            # Auto-reveal any hidden exits now unlocked by this flag
-            room_id = player_state["current_room"]
-            room_def = world_snapshot.dig("rooms", room_id)
-            (room_def["exits"] || {}).each do |direction, exit_data|
-              next unless exit_data.is_a?(Hash) && exit_data["hidden"]
-              next if game.exit_revealed?(room_id, direction.to_s)
-              next unless exit_data["requires_flag"] == flag_name
-
-              game.reveal_exit(room_id, direction.to_s)
-              lines << "" << (exit_data["reveal_msg"] || "A new passage has been revealed to the #{direction}.")
-            end
-          end
-
-          success(lines.join("\n"))
+          healed = state.heal(player_id, effect["amount"] || 10)
+          use_up(item_id) if item_def.fetch("consumable", true)
+          [event("used", item: item(item_id), healed: healed), *creature_strikes("used")]
         end
 
-        def handle_player_death(creature_def)
-          # Clear combat state
-          new_player_state = player_state.dup
-          new_player_state["combat"] = nil
-          new_player_state["pending_restart"] = true
-          update_player_state(new_player_state)
-
-          lines = []
-          lines << ""
-          lines << "=== GAME OVER ==="
-          lines << "You have been defeated by the #{creature_def['name']}!"
-          lines << ""
-          lines << "Type RESTART to try again."
-
-          failure(lines.join("\n"))
+        # The creature's turn, after what the player did
+        def creature_strikes(after)
+          damage = blow(creature["attack"] || 5, worn("defense_bonus").sum + (after == "guarded" ? 3 : 0))
+          foe = state.thing("creatures", creature_id)
+          health = state.hurt(player_id, damage)
+          [event("hurt", creature: foe, after: after, damage: damage, health: health, max_health: player["max_health"]),
+           (event("died", creature: foe) if health.zero?)].compact
         end
 
-        def delegate_to_original_handler(command)
-          # For non-combat commands that should work during combat
-          case command[:verb]
-          when :inventory, :examine, :look
-            ClassicGame::Handlers::ExamineHandler.new(game: game, user_id: user_id).handle(command)
-          else
-            failure("You can't do that during combat!")
-          end
+        def blow(strength, protection)
+          [strength + state.rand(-2..2) - protection, 1].max
+        end
+
+        def worn(bonus)
+          player["inventory"].filter_map { |id| world.dig("items", id, bonus) }
+        end
+
+        # Another player can kill the creature first
+        def fight_over
+          over = fight("fight_over")
+          player.delete("fighting")
+          [over]
+        end
+
+        def creature_dies
+          loot = creature["loot"] || []
+          here["items"].concat(loot)
+          slain = fight("slain", text: creature["on_defeat_msg"], loot: loot.map { |id| item(id) })
+          shown = creature["sets_flag_on_defeat"] ? shown_by(creature["sets_flag_on_defeat"]) : []
+
+          here["creatures"].delete(creature_id)
+          player.delete("fighting")
+          [slain, *shown]
+        end
+
+        # Sets the flag and tells of the hidden exits it shows
+        def shown_by(flag)
+          shown = exits.select { |way, exit| exit["requires_flag"] == flag && !state.exit_visible?(room_id, way) }
+          state.set_flag(flag, true)
+          shown.map { |way, exit| event("exit_shown", exit: way, text: exit["reveal_msg"]) }
         end
     end
   end

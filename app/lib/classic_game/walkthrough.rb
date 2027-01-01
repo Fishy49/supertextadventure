@@ -20,7 +20,7 @@ module ClassicGame
   # response, ignoring case. "not" flips any check.
   class Walkthrough
     Step = Struct.new(:line, :text, :kind, :command, :response, :success, :ok, :detail, keyword_init: true)
-    Result = Struct.new(:steps, :state, :seed, keyword_init: true) do
+    Result = Struct.new(:steps, :view, :seed, keyword_init: true) do
       def expectations
         steps.select { |s| s.kind == :expect }
       end
@@ -70,7 +70,7 @@ module ClassicGame
           check(step)
         end
       end
-      Result.new(steps: steps, state: play.state, seed: play.seed)
+      Result.new(steps: steps, view: play.view, seed: play.seed)
     end
 
     private
@@ -92,16 +92,16 @@ module ClassicGame
       end
 
       def evaluate(kind, words)
-        state = play.state
+        view = play.view
+        inventory = view["inventory"].pluck("id")
         case kind
-        when "room" then [state["room"] == words.first, "room is #{state['room']}"]
+        when "room" then [view["room"]["id"] == words.first, "room is #{view['room']['id']}"]
         when "flag"
-          value = state["flags"][words.first]
+          value = view["flags"][words.first]
           [!(value.nil? || value == false),
            value.nil? ? "flag #{words.first} is not set" : "flag #{words.first} is #{value.inspect}"]
-        when "has" then [state["inventory"].include?(words.first),
-                         "inventory: #{state['inventory'].join(', ').presence || '(empty)'}"]
-        when "health" then health_check(state["health"], words)
+        when "has" then [inventory.include?(words.first), "inventory: #{inventory.join(', ').presence || '(empty)'}"]
+        when "health" then health_check(view["health"], words)
         when "says"
           needle = words.join(" ")
           [play.last_response.downcase.include?(needle.downcase),

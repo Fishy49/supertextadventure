@@ -9,7 +9,7 @@ require "test_helper"
 # Design choices for determinism:
 #   - Troll HP: 1  (dies on any hit; min player damage is 1)
 #   - Dice roll DC: 1  (1d20 minimum is 1, so roll always succeeds)
-#   - srand(42) wraps the test for repeatable rand sequences
+#   - the helper starts every game from the same seed
 class FullGameSystemTest < ActiveSupport::TestCase
   include ClassicGameTestHelper
 
@@ -21,18 +21,19 @@ class FullGameSystemTest < ActiveSupport::TestCase
     game  = build_game(world_data: world)
     user  = FakeUser.new(USER_ID)
 
-    with_deterministic_rand(42) do
-      phase_orientation(game, user)
-      phase_dialogue(game, user)
-      phase_items_containers(game, user)
-      phase_dice_rolls(game, user)
-      phase_movement(game, user)
-      phase_combat(game, user)
-      phase_npc_exchange(game, user)
-      phase_final_room(game, user)
-      phase_npc_movement(game, user)
-      phase_verification(game, user)
-    end
+    phase_orientation(game, user)
+    phase_dialogue(game, user)
+    phase_items_containers(game, user)
+    phase_dice_rolls(game, user)
+    phase_movement(game, user)
+    phase_combat(game, user)
+    phase_npc_exchange(game, user)
+    phase_final_room(game, user)
+    phase_npc_movement(game, user)
+    phase_verification(game, user)
+    phase_flee(game, user)
+    phase_death_and_restart(game, user)
+    phase_two_players(game, user)
   end
 
   private
@@ -51,7 +52,7 @@ class FullGameSystemTest < ActiveSupport::TestCase
         items: items_data,
         npcs: npcs_data,
         creatures: creatures_data
-      )
+      ).merge("goal" => { "item" => "victory_crown", "text" => "All hail!" })
     end
 
     def rooms_data
@@ -64,6 +65,8 @@ class FullGameSystemTest < ActiveSupport::TestCase
           "exits" => {
             "east" => "storeroom",
             "south" => "cave",
+            "down" => "lair",
+            "up" => "kennel",
             "north" => { "to" => "tower", "requires_flag" => "tower_unlocked",
                          "locked_msg" => "The tower door is sealed." }
           }
@@ -83,6 +86,18 @@ class FullGameSystemTest < ActiveSupport::TestCase
             "west" => { "to" => "alcove", "hidden" => true, "requires_flag" => "troll_slain",
                         "reveal_msg" => "A passage to the west is now visible!" }
           }
+        },
+        "kennel" => {
+          "name" => "Kennel",
+          "description" => "Straw and old bones.",
+          "creatures" => ["hound"],
+          "exits" => { "down" => "entrance" }
+        },
+        "lair" => {
+          "name" => "Dragon's Lair",
+          "description" => "Bones crunch underfoot.",
+          "creatures" => ["dragon"],
+          "exits" => { "up" => "entrance" }
         },
         "tower" => {
           "name" => "Wizard's Tower",
@@ -245,7 +260,9 @@ class FullGameSystemTest < ActiveSupport::TestCase
           "on_defeat_msg" => "The troll collapses with a thunderous crash!",
           "aggro_text" => "The troll snarls and charges at you!",
           "talk_text" => "The troll growls menacingly."
-        }
+        },
+        "hound" => { "name" => "Hound", "keywords" => ["hound"], "hostile" => true, "health" => 500, "attack" => 1 },
+        "dragon" => { "name" => "Dragon", "keywords" => ["dragon"], "hostile" => true, "health" => 500, "attack" => 100 }
       }
     end
 
@@ -323,6 +340,10 @@ class FullGameSystemTest < ActiveSupport::TestCase
       r = ex(game, user, "examine crate")
       assert_includes r[:response], "firmly closed"
 
+      ex(game, user, "open crate")
+      r = ex(game, user, "take potion from crate")
+      assert_not r[:success], "closing the crate should not refill it"
+
       # Containers start closed by default; starts_closed: false opts a container out
       r = ex(game, user, "open barrel")
       assert_not r[:success], "barrel starts open because starts_closed is false"
@@ -335,7 +356,7 @@ class FullGameSystemTest < ActiveSupport::TestCase
       r = ex(game, user, "take lockpick")
       assert r[:success]
 
-      r = ex(game, user, "drop lockpick")
+      r = ex(game, user, "put down lockpick")
       assert r[:success]
       assert_not_includes game.player_state(USER_ID)["inventory"], "lockpick"
 
@@ -394,20 +415,20 @@ class FullGameSystemTest < ActiveSupport::TestCase
     def phase_combat(game, user)
       r = ex(game, user, "go south")
       assert_includes r[:response], "Dark Cave", "PHASE 6: should enter the cave"
-      assert_not game.player_state(USER_ID).dig("combat", "active"), "no combat yet after entering"
+      assert_not game.player_state(USER_ID)["fighting"], "no combat yet after entering"
 
       r = ex(game, user, "talk to troll")
       assert_includes r[:response], "growls menacingly"
-      assert_not game.player_state(USER_ID).dig("combat", "active"), "no combat after talking (moves:4)"
+      assert_not game.player_state(USER_ID)["fighting"], "no combat after talking (moves:4)"
 
       # 3rd room action - still below threshold
       ex(game, user, "look")
-      assert_not game.player_state(USER_ID).dig("combat", "active"), "no combat on 3rd action"
+      assert_not game.player_state(USER_ID)["fighting"], "no combat on 3rd action"
 
       # 4th room action - troll attacks!
       r = ex(game, user, "look")
       assert_includes r[:response], "troll snarls", "aggro_text should appear on 4th action"
-      assert game.player_state(USER_ID).dig("combat", "active"), "troll should have initiated combat"
+      assert game.player_state(USER_ID)["fighting"], "troll should have initiated combat"
 
       # One-hit kill: troll has 1 HP, min player damage is 1
       r = ex(game, user, "attack")
@@ -415,7 +436,7 @@ class FullGameSystemTest < ActiveSupport::TestCase
       assert_includes r[:response], "drops: Glowing Gem", "loot should be dropped"
       assert_includes r[:response], "passage to the west is now visible", "hidden exit should be revealed"
       assert game.get_flag("troll_slain"), "troll_slain flag should be set"
-      assert_nil game.player_state(USER_ID)["combat"], "combat should be cleared after victory"
+      assert_nil game.player_state(USER_ID)["fighting"], "combat should be cleared after victory"
 
       r = ex(game, user, "look")
       assert_not_includes game.room_state("cave")["creatures"] || [], "troll"
@@ -461,6 +482,7 @@ class FullGameSystemTest < ActiveSupport::TestCase
       r = ex(game, user, "take crown")
       assert r[:success]
       assert_includes game.player_state(USER_ID)["inventory"], "victory_crown"
+      assert_includes r[:response], "All hail!\n\n=== YOU HAVE WON ==="
     end
 
     # Phase 9: NPC movement - merchant patrols entrance ↔ storeroom
@@ -504,6 +526,53 @@ class FullGameSystemTest < ActiveSupport::TestCase
       assert game.get_flag("troll_slain"),     "troll_slain flag should be set"
 
       assert_not_includes game.room_state("cave")["creatures"] || [], "troll"
-      assert game.exit_revealed?("cave", "west"), "west exit from cave should be permanently revealed"
+      assert game.exit_visible?("cave", "west"), "west exit from cave should be permanently revealed"
+    end
+
+    # Phase 11: the hound attacks on sight, and a successful flee leaves time to walk out
+    def phase_flee(game, user)
+      ex(game, user, "go up")
+      ex(game, user, "look") unless game.player_state(USER_ID)["fighting"]
+      assert game.player_state(USER_ID)["fighting"], "PHASE 11: the hound should attack"
+
+      10.times { ex(game, user, "flee") if game.player_state(USER_ID)["fighting"] }
+      assert_nil game.player_state(USER_ID)["fighting"], "fleeing should end the fight"
+
+      r = ex(game, user, "go down")
+      assert_includes r[:response], "Entrance Hall"
+    end
+
+    # Phase 12: the dragon kills; the dead can only restart, which resets the world
+    def phase_death_and_restart(game, user)
+      r = ex(game, user, "go down")
+      r = ex(game, user, "attack") unless r[:response].include?("GAME OVER")
+      assert_includes r[:response], "GAME OVER", "PHASE 12: the dragon kills in one hit"
+
+      r = ex(game, user, "go up")
+      assert_equal "You are dead. Type RESTART to try again.", r[:response]
+
+      ex(game, user, "restart")
+      r = ex(game, user, "yes")
+      assert_includes r[:response], "Entrance Hall"
+      assert_equal 10, game.player_state(USER_ID)["health"]
+      assert_empty game.player_state(USER_ID)["inventory"]
+      assert_includes game.room_state("cave")["creatures"], "troll"
+    end
+
+    # Phase 13: a second player sees what happens in the room, and only that
+    def phase_two_players(game, user)
+      game.seat(USER_ID => "Ann", 43 => "Bob")
+      seen = ->(command) { told(ex(game, user, command)[:events], 43)[:response] }
+
+      # The merchant may walk by in any of these turns
+      assert_includes seen.call("take old key"), "Ann takes the #{game.world.dig('items', 'old_key', 'name')}."
+      assert_no_match(/says|guide/i, seen.call("talk to guide"))
+      assert_includes seen.call("go east"), "Ann leaves (EAST)."
+      assert_no_match(/===/, seen.call("look"))
+
+      assert_empty ClassicGame::View.of(game, 43)["inventory"]
+      assert_equal(["old_key"], ClassicGame::View.of(game, USER_ID)["inventory"].pluck("id"))
+      assert_includes seen.call("go west"), "Ann arrives."
+      assert_equal(["Ann"], ClassicGame::View.of(game, 43)["room"]["players"].pluck("name"))
     end
 end

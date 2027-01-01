@@ -52,3 +52,11 @@ jobs:
 
       - name: Run RuboCop
         run: bundle exec rubocop --parallel
+
+      - name: Check that the copies on the docs site are current
+        run: |
+          ruby site/bin/build-contract
+          ruby site/bin/build-builder
+          ruby site/bin/build-llms
+          git add --intent-to-add site/public
+          git diff --exit-code --stat site/public

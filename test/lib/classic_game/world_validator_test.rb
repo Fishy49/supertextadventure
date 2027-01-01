@@ -45,9 +45,28 @@ module ClassicGame
       assert_includes errors.first[:message], "nowhere"
     end
 
+    test "a section or a part of it that is text or a list is an error, not a crash" do
+      source = File.read(FIXTURES.join("valid/every_feature.json"))
+      paths = WorldPaths::COLLECTIONS.flat_map do |section|
+        ids = JSON.parse(source)[section].keys
+        [section, *ids.flat_map { |id| ["#{section}.#{id}", "#{section}.#{id}.exits", "#{section}.#{id}.dialogue", "#{section}.#{id}.dialogue.topics"] }]
+      end
+
+      wrong_values = ["text", ["text"], 7]
+      paths.each do |path|
+        wrong_values.each do |value|
+          world = JSON.parse(source)
+          next unless WorldPaths.dig(world, path)
+
+          WorldPaths.set(world, path, value)
+          assert_not_empty WorldLinter.new(world).errors, "#{path} = #{value.inspect}"
+        end
+      end
+    end
+
     test "every invalid fixture's expected codes come from the documented set" do
       documented = %w[schema.invalid starting_room.missing ref.missing topic.missing dice.outcomes dice.consume_on
-                      attack_condition.invalid]
+                      attack_condition.invalid container.placed_twice]
       Dir[FIXTURES.join("invalid/*.expected.json")].each do |file|
         JSON.parse(File.read(file)).fetch("codes").each do |code|
           assert_includes documented, code, "#{File.basename(file)} expects undocumented code #{code}"
@@ -62,14 +81,14 @@ module ClassicGame
       assert_empty WorldValidator.new(JSON.generate(minimal_world)).errors
     end
 
-    test "engine validate_world_data keeps returning messages" do
+    test "messages are the errors as plain sentences" do
       world = minimal_world
       world["rooms"]["start"]["items"] = ["pick"]
       world["items"] = { "pick" => { "name" => "Pick", "description" => "A pick.",
                                      "dice_roll" => { "dc" => 10, "on_success" => { "message" => "ok" } } } }
-      messages = Engine.validate_world_data(world)
+      messages = WorldValidator.new(world).messages
       assert_includes messages, "Item 'pick' has a dice_roll missing on_success or on_failure."
-      assert_empty Engine.validate_world_data(minimal_world)
+      assert_empty WorldValidator.new(minimal_world).messages
     end
 
     test "World refuses to save an invalid world and reports why" do

@@ -41,3 +41,4 @@ give pouch to greta
 expect flag debt_paid
 expect has rusty_pan
 expect not has gold_pouch
+expect says you have won

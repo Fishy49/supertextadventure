@@ -1,13 +1,13 @@
 <h1 class="text-4xl pb-4 border-b border-dashed border-terminal-dim">Full Example</h1>
 
 <p class="text-2xl pt-6 pb-4">
-  A complete game world JSON demonstrating rooms, items, NPCs, creatures, exits, containers, dice rolls, and quest flags working together.
+  A complete game world JSON demonstrating rooms, items, NPCs, creatures, exits, containers, quest flags, and a goal working together.
 </p>
 
 <h2 id="overview" class="doc-section text-3xl pt-6 pb-3 border-b border-terminal-dim">Game Overview</h2>
 
 <p class="text-xl pt-4 pb-3">
-  This example creates a small adventure where the player starts in a tavern, talks to a wizard to receive a quest, explores a forest, fights a spider, uses a lockpick to open a locked gate, and retrieves a crystal from a cave.
+  This example creates a small adventure where the player starts in a tavern, talks to a wizard to receive a quest, explores a forest, fights a spider, uses a rusty key to open a locked gate, and retrieves a crystal from a cave.
 </p>
 
 <h2 id="json" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">Complete JSON</h2>
@@ -18,6 +18,11 @@
     <span class="key">"description"</span>: <span class="str">"Retrieve the Crystal of Power from the forest cave and return it to the wizard."</span>,
     <span class="key">"starting_room"</span>: <span class="str">"tavern"</span>,
     <span class="key">"version"</span>: <span class="str">"1.0"</span>
+  },
+
+  <span class="key">"goal"</span>: {
+    <span class="key">"flag"</span>: <span class="str">"quest_complete"</span>,
+    <span class="key">"text"</span>: <span class="str">"The Crystal of Power is safe with the wizard. Your quest is done."</span>
   },
 
   <span class="key">"rooms"</span>: {
@@ -132,12 +137,9 @@
     },
     <span class="key">"old_map"</span>: {
       <span class="key">"name"</span>: <span class="str">"Faded Map"</span>,
-      <span class="key">"description"</span>: <span class="str">"A map showing the forest paths. There's an X marked at a cave."</span>,
+      <span class="key">"description"</span>: <span class="str">"A map showing the forest paths. There's an X marked at a cave, behind an iron gate."</span>,
       <span class="key">"keywords"</span>: [<span class="str">"map"</span>],
-      <span class="key">"takeable"</span>: false,
-      <span class="key">"on_examine"</span>: {
-        <span class="key">"text"</span>: <span class="str">"Studying the map carefully, you notice a hidden trail marked with small runes."</span>
-      }
+      <span class="key">"takeable"</span>: false
     }
   },
 
@@ -153,7 +155,7 @@
         <span class="key">"topics"</span>: {
           <span class="key">"quest"</span>: {
             <span class="key">"keywords"</span>: [<span class="str">"quest"</span>, <span class="str">"mission"</span>, <span class="str">"adventure"</span>],
-            <span class="key">"text"</span>: <span class="str">"Deep in the forest lies a Crystal of Power. Retrieve it and bring it to me. Take this key - you'll need it for the gate. And take the sword by the bar, you'll need it too."</span>,
+            <span class="key">"text"</span>: <span class="str">"Deep in the forest lies a Crystal of Power. Retrieve it and bring it to me. The gate on the way is locked, but its key lies at the forest's edge. And take the sword by the bar, you'll need it too."</span>,
             <span class="key">"sets_flag"</span>: <span class="str">"quest_started"</span>,
             <span class="key">"leads_to"</span>: [<span class="str">"crystal"</span>, <span class="str">"danger"</span>]
           },
@@ -269,7 +271,7 @@
     <tr>
       <td><code>quest_complete</code></td>
       <td>Giving crystal to wizard</td>
-      <td>Game completion state</td>
+      <td>The goal: the game is won</td>
     </tr>
   </tbody>
 </table>

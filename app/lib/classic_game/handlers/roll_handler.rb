@@ -4,46 +4,32 @@ module ClassicGame
   module Handlers
     class RollHandler < BaseHandler
       def handle(command)
-        # If no pending roll, reject
-        return failure("Nothing to roll for.") unless pending_roll?
+        return refuse(:nothing_to_roll) unless player["pending_roll"]
+        return refuse(:roll_first) unless command[:verb] == :roll
 
-        # If command is not :roll, prompt the player
-        return failure("You need to ROLL first. Type ROLL to roll the dice.") unless command[:verb] == :roll
-
-        resolve_roll
+        resolve_roll(player.delete("pending_roll"))
       end
 
       private
 
-        def resolve_roll
-          roll_spec = player_state["pending_roll"]
-          dc = roll_spec["dc"]
-          dice_notation = roll_spec["dice"] || "1d20"
+        def resolve_roll(roll_spec)
+          result = DiceRoll.new(roll_spec["dice"] || "1d20", random: state)
+          succeeded = result.total >= roll_spec["dc"]
+          branch = roll_spec[succeeded ? "on_success" : "on_failure"]
 
-          # Roll the dice
-          result = DiceRoll.new(dice_notation)
-          rolled = result.total
+          execute_directives(branch)
+          use_up(roll_spec["source_item"]) if should_consume?(roll_spec, succeeded)
 
-          # Determine outcome
-          succeeded = rolled >= dc
-          branch = succeeded ? roll_spec["on_success"] : roll_spec["on_failure"]
+          [event("rolled", dice: result.result_dice, modifiers: result.modifiers),
+           event("outcome", total: result.total, success: succeeded, text: branch["message"])]
+        end
 
-          # Execute directives from the winning branch
-          execute_roll_directives(branch, player_state["current_room"])
+        def execute_directives(branch)
+          state.set_flag(branch["sets_flag"], true) if branch["sets_flag"]
+          state.set_flag("dialogue_unlocked_#{branch['unlocks_dialogue']['topic']}", true) if branch["unlocks_dialogue"]
+          return unless (exit = branch["unlocks_exit"])
 
-          # Clear pending roll and consume item if applicable
-          new_state = player_state.dup
-          new_state.delete("pending_roll")
-          if should_consume?(roll_spec, succeeded)
-            new_state["inventory"] = (new_state["inventory"] || []) - [roll_spec["source_item"]]
-          end
-          update_player_state(new_state)
-
-          # Build response
-          outcome = succeeded ? "Success!" : "Failed."
-          response_text = "You rolled a #{rolled}. #{outcome}\n#{branch['message']}"
-
-          success(response_text).merge(dice_roll: result)
+          state.unlock_exit(exit["room"] || room_id, exit["direction"])
         end
 
         def should_consume?(roll_spec, succeeded)

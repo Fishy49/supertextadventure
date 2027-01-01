@@ -1,267 +1,137 @@
 # frozen_string_literal: true
 
 module ClassicGame
+  # What the handlers share: who is playing, where they are, what is in reach.
   class BaseHandler
-    attr_reader :game, :user_id
+    attr_reader :state, :player_id
 
-    def initialize(game:, user_id:)
-      @game = game
-      @user_id = user_id
+    delegate :world, to: :state
+
+    def initialize(state:, player_id:)
+      @state = state
+      @player_id = player_id
     end
 
-    delegate :world_snapshot, to: :game
+    private
 
-    def handle(command)
-      raise NotImplementedError, "Subclasses must implement #handle"
-    end
-
-    protected
-
-      # Get current player state
-      def player_state
-        @player_state ||= game.player_state(user_id)
+      def player
+        state.player_state(player_id)
       end
 
-      # Update player state
-      def update_player_state(new_state)
-        game.update_player_state(user_id, new_state)
-        @player_state = new_state
+      def room_id
+        player["current_room"]
       end
 
-      # Get current room definition from world snapshot
-      def current_room_def
-        world_snapshot.dig("rooms", player_state["current_room"])
+      # The room as the world describes it
+      def room
+        world.dig("rooms", room_id)
       end
 
-      # Get current room state (items/npcs present)
-      def current_room_state
-        @current_room_state ||= game.room_state(player_state["current_room"])
+      # What is in the room now: items, npcs and creatures
+      def here
+        state.room_state(room_id)
       end
 
-      # Update room state
-      def update_room_state(room_id, new_state)
-        game.update_room_state(room_id, new_state)
-        @current_room_state = new_state if room_id == player_state["current_room"]
+      def exits
+        state.exits(room_id)
       end
 
-      # Get item definition by ID or fuzzy match
-      # Only returns items that are accessible (in room, inventory, or open containers)
-      def find_item(name_or_id)
-        return [nil, nil] if name_or_id.blank?
-
-        items = world_snapshot["items"] || {}
-
-        # Build list of accessible item IDs
-        accessible_item_ids = []
-
-        # Items in room
-        accessible_item_ids += current_room_state["items"] || []
-
-        # Items in inventory
-        accessible_item_ids += player_state["inventory"] || []
-
-        # Items in open containers (in room or inventory)
-        accessible_item_ids.dup.each do |potential_container_id|
-          accessible_item_ids += get_all_items_in_container(potential_container_id)
-        end
-
-        # Try exact match first among accessible items
-        return [name_or_id, items[name_or_id]] if accessible_item_ids.include?(name_or_id) && items[name_or_id]
-
-        # Try fuzzy match by keywords among accessible items
-        accessible_item_ids.each do |item_id|
-          item_def = items[item_id]
-          next unless item_def
-
-          keywords = item_def["keywords"] || []
-          if keywords.any? do |kw|
-            kw.downcase.include?(name_or_id.downcase) || name_or_id.downcase.include?(kw.downcase)
-          end
-            return [item_id, item_def]
-          end
-          return [item_id, item_def] if item_def["name"]&.downcase&.include?(name_or_id.downcase)
-        end
-
-        [nil, nil]
+      def find_exit(typed)
+        direction = Naming.find(exits, typed) || CommandParser.direction(typed).to_s
+        direction if exits.key?(direction)
       end
 
-      # Get all items inside a container recursively
-      def get_all_items_in_container(container_id)
-        container_def = world_snapshot.dig("items", container_id)
-        return [] unless container_def&.dig("is_container")
-        return [] unless game.container_open?(container_id)
+      # Gives the exit if there is one and nobody knew of it yet
+      def reveal_exit(direction)
+        return if exits[direction].nil? || state.exit_revealed?(room_id, direction)
 
-        result = []
-        contents = game.container_contents(container_id)
-
-        contents.each do |item_id|
-          result << item_id
-          # Recursively get items from nested containers
-          result += get_all_items_in_container(item_id)
-        end
-
-        result
+        state.reveal_exit(room_id, direction)
+        exits[direction]
       end
 
-      # Get NPC definition by ID or fuzzy match
-      def find_npc(name_or_id)
-        return [nil, nil] if name_or_id.blank?
-
-        npcs = world_snapshot["npcs"] || {}
-
-        # Try exact match first
-        return [name_or_id, npcs[name_or_id]] if npcs[name_or_id]
-
-        # Try fuzzy match by keywords
-        npcs.each do |npc_id, npc_def|
-          keywords = npc_def["keywords"] || []
-          return [npc_id, npc_def] if keywords.any? { |kw| kw.include?(name_or_id) || name_or_id.include?(kw) }
-          return [npc_id, npc_def] if npc_def["name"]&.downcase&.include?(name_or_id)
-        end
-
-        [nil, nil]
+      # All of these give the id and the definition, or nil
+      def find_item(typed, among: items_in_reach)
+        find_thing("items", among, typed)
       end
 
-      # Check if item is in player's inventory
+      def find_carried_item(typed)
+        find_thing("items", player["inventory"], typed)
+      end
+
+      def find_npc(typed)
+        find_thing("npcs", here["npcs"], typed)
+      end
+
+      def find_creature(typed)
+        find_thing("creatures", here["creatures"], typed)
+      end
+
+      def find_thing(kind, ids, typed)
+        things = (world[kind] || {}).slice(*ids)
+        id = Naming.find(things, typed)
+        [id, things[id]] if id
+      end
+
+      # Everything in reach except what the player holds
+      def loose_items
+        with_contents(here["items"]) + player["inventory"].flat_map { |id| state.contents_in_reach(id) }
+      end
+
+      # What the player carries, or a fixed thing in the room such as a lever
+      def usable_items
+        player["inventory"] + with_contents(here["items"]).reject { |id| takeable?(id) }
+      end
+
+      def takeable?(item_id)
+        world.dig("items", item_id, "takeable") != false
+      end
+
+      def items_in_reach
+        with_contents(here["items"] + player["inventory"])
+      end
+
+      # These items and everything in the open containers among them
+      def with_contents(item_ids)
+        item_ids + item_ids.flat_map { |id| state.contents_in_reach(id) }
+      end
+
+      # The lists an item in the room can be on: the floor, then open containers
+      def places
+        [here["items"], *items_in_reach.select { |id| state.container_open?(id) }.map { |id| state.contents(id) }]
+      end
+
+      # The same item can be there twice, so take one and leave the rest
+      def take_one(item_id, lists)
+        list = lists.find { |ids| ids.include?(item_id) }
+        list&.delete_at(list.index(item_id))
+      end
+
+      def use_up(item_id)
+        take_one(item_id, [player["inventory"], *places])
+      end
+
       def item?(item_id)
-        player_state["inventory"]&.include?(item_id)
+        player["inventory"].include?(item_id)
       end
 
-      # Check if item is in current room (including in open containers)
-      def item_in_room?(item_id)
-        # Direct check
-        return true if current_room_state["items"]&.include?(item_id)
-
-        # Check in open containers in the room
-        room_items = current_room_state["items"] || []
-        room_items.each do |room_item_id|
-          return true if item_in_container?(item_id, room_item_id)
-        end
-
-        false
+      def contents(container_id)
+        state.contents(container_id).map { |id| item(id) }
       end
 
-      # Check if item is in an open container (recursively)
-      def item_in_container?(item_id, container_id)
-        container_def = world_snapshot.dig("items", container_id)
-        return false unless container_def&.dig("is_container")
-        return false unless game.container_open?(container_id)
-
-        contents = game.container_contents(container_id)
-        return true if contents.include?(item_id)
-
-        # Recursively check nested containers
-        contents.each do |nested_item_id|
-          return true if item_in_container?(item_id, nested_item_id)
-        end
-
-        false
+      def event(type, **facts)
+        Event.build(state, type, player_id: player_id, room_id: room_id, **facts)
       end
 
-      # Check if NPC is in current room
-      def npc_in_room?(npc_id)
-        current_room_state["npcs"]&.include?(npc_id)
+      def looked(**facts)
+        event("looked", room: View.room(state, room_id, reader: player_id), **facts)
       end
 
-      # Get creature definition by ID or fuzzy match
-      def find_creature(name_or_id)
-        return [nil, nil] if name_or_id.blank?
-
-        creatures = world_snapshot["creatures"] || {}
-
-        # Try exact match first
-        return [name_or_id, creatures[name_or_id]] if creatures[name_or_id]
-
-        # Try fuzzy match by keywords
-        creatures.each do |creature_id, creature_def|
-          keywords = creature_def["keywords"] || []
-          return [creature_id, creature_def] if keywords.any? do |kw|
-            kw.downcase.include?(name_or_id.downcase) || name_or_id.downcase.include?(kw.downcase)
-          end
-          return [creature_id, creature_def] if creature_def["name"]&.downcase&.include?(name_or_id.downcase)
-        end
-
-        [nil, nil]
+      def item(item_id)
+        state.thing("items", item_id)
       end
 
-      # Check if creature is in current room
-      def creature_in_room?(creature_id)
-        current_room_state["creatures"]&.include?(creature_id)
-      end
-
-      # Check if player is in active combat
-      def in_combat?
-        player_state.dig("combat", "active") == true
-      end
-
-      # Check if in combat with specific creature
-      def in_combat_with?(creature_id)
-        in_combat? && player_state.dig("combat", "creature_id") == creature_id
-      end
-
-      # Get total weapon damage from inventory
-      def get_weapon_damage(inventory)
-        max_damage = 0
-        inventory.each do |item_id|
-          item_def = world_snapshot.dig("items", item_id)
-          next unless item_def
-
-          weapon_damage = item_def["weapon_damage"] || 0
-          max_damage = weapon_damage if weapon_damage > max_damage
-        end
-        max_damage
-      end
-
-      # Get total defense bonus from armor/shields
-      def get_defense_bonus(inventory)
-        total_defense = 0
-        inventory.each do |item_id|
-          item_def = world_snapshot.dig("items", item_id)
-          next unless item_def
-
-          defense_bonus = item_def["defense_bonus"] || 0
-          total_defense += defense_bonus
-        end
-        total_defense
-      end
-
-      # Check if a dice roll is pending
-      def pending_roll?
-        player_state["pending_roll"].present?
-      end
-
-      # Execute directives from a dice roll branch (on_success or on_failure)
-      def execute_roll_directives(branch, room_id)
-        game.set_flag(branch["sets_flag"], true) if branch["sets_flag"]
-
-        if branch["unlocks_dialogue"]
-          topic = branch["unlocks_dialogue"]["topic"]
-          game.set_flag("dialogue_unlocked_#{topic}", true)
-        end
-
-        return unless branch["unlocks_exit"]
-
-        direction = branch["unlocks_exit"]["direction"]
-        exit_room = branch["unlocks_exit"]["room"] || room_id
-        game.unlock_exit(exit_room, direction)
-      end
-
-      # Success response
-      def success(message, state_changes: {})
-        {
-          success: true,
-          response: message,
-          state_changes: state_changes
-        }
-      end
-
-      # Failure response
-      def failure(message)
-        {
-          success: false,
-          response: message,
-          state_changes: {}
-        }
+      def refuse(reason, **facts)
+        [event("refused", reason: reason.to_s, **facts)]
       end
   end
 end

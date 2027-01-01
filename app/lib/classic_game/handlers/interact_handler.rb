@@ -5,280 +5,97 @@ module ClassicGame
     class InteractHandler < BaseHandler
       def handle(command)
         case command[:verb]
-        when :talk
-          handle_talk(command)
-        when :give
-          handle_give(command[:target], command[:modifier])
-        when :attack
-          handle_attack(command[:target])
-        else
-          failure("I don't understand that command.")
+        when :talk then talk(command[:target], command[:modifier])
+        when :give then give(command[:target], command[:modifier])
         end
       end
 
       private
 
-        def handle_talk(command)
-          target = command[:target]
-          modifier = command[:modifier]
+        # "ask X about Y" gives X and Y; "talk to X about Y" puts all of it in the modifier
+        def talk(target, modifier)
+          name, topic_name = target.present? ? [target, modifier] : modifier.to_s.split(" about ", 2)
+          return refuse(:talk_to_whom) if name.blank?
 
-          # "talk to X" parses as target="" modifier="X"
-          # "talk to X about Y" parses as target="" modifier="X about Y"
-          npc_name, topic_name = resolve_talk_target(target, modifier)
+          npc_id, npc = find_npc(name)
+          return talk_to_creature(name) unless npc
 
-          return failure("Talk to whom?") if npc_name.blank?
+          dialogue = npc["dialogue"]
+          return refuse(:not_talking, npc: state.thing("npcs", npc_id)) unless dialogue
+          return discuss(npc_id, npc, topic_name) if topic_name.present?
 
-          npc_id, npc_def = find_npc(npc_name)
-
-          # If no NPC found or not in room, try creature
-          return handle_talk_to_creature(npc_name) unless npc_def && npc_in_room?(npc_id)
-
-          dialogue = npc_def["dialogue"]
-          return failure("#{npc_def['name']} doesn't seem interested in talking.") unless dialogue
-
-          if topic_name.present?
-            handle_talk_topic(npc_def, dialogue, topic_name)
-          else
-            handle_talk_greeting(npc_def, dialogue)
-          end
+          state.set_flag(dialogue["sets_flag"], true) if dialogue["sets_flag"]
+          says(npc_id, dialogue["greeting"] || dialogue["default"], otherwise: "nodded")
         end
 
-        def resolve_talk_target(target, modifier)
-          if target.present?
-            [target, modifier]
-          elsif modifier.present?
-            parts = modifier.split(" about ", 2)
-            [parts[0], parts[1]]
-          else
-            [nil, nil]
-          end
+        def talk_to_creature(name)
+          id, creature = find_creature(name)
+          return refuse(:nobody_here) unless creature
+
+          [event("grunted", creature: state.thing("creatures", id), text: creature["talk_text"])]
         end
 
-        def handle_talk_greeting(npc_def, dialogue)
-          response = dialogue["greeting"] || dialogue["default"] || "#{npc_def['name']} nods at you."
+        def discuss(npc_id, npc, topic_name)
+          topics = npc["dialogue"]["topics"] || {}
+          topic_id = Naming.find(topics, topic_name)
+          return refuse(:no_answer, npc: state.thing("npcs", npc_id)) unless topic_id
 
-          # Set flag if specified on greeting
-          game.set_flag(dialogue["sets_flag"], true) if dialogue["sets_flag"]
+          topic = topics[topic_id]
+          if topic_locked?(npc_id, topic_id, topics)
+            return says(npc_id, topic["locked_text"] || npc["dialogue"]["default"])
+          end
 
-          success("#{npc_def['name']} says: \"#{response}\"")
+          state.set_flag(topic["sets_flag"], true) if topic["sets_flag"]
+          followups = Array(topic["leads_to"])
+          followups.each { |id| state.set_flag("dialogue_unlocked_#{npc_id}_#{id}", true) }
+          says(npc_id, topic["text"], topics: followups)
         end
 
-        def handle_talk_topic(npc_def, dialogue, topic_name)
-          topics = dialogue["topics"]
-          return handle_no_topic_match(npc_def, dialogue) unless topics
-
-          topic_id, topic = find_topic_by_keyword(topics, topic_name)
-          return handle_no_topic_match(npc_def, dialogue) unless topic
-
-          # Check leads_to locking
-          if topic_locked_by_leads_to?(topic_id, topics)
-            locked_response = topic["locked_text"] || dialogue["default"] || "I wouldn't know anything about that."
-            return success("#{npc_def['name']} says: \"#{locked_response}\"")
-          end
-
-          # Check flag requirement
-          if topic["requires_flag"] && !game.get_flag(topic["requires_flag"])
-            locked_response = topic["locked_text"] || dialogue["default"] || "I wouldn't know anything about that."
-            return success("#{npc_def['name']} says: \"#{locked_response}\"")
-          end
-
-          # Check item requirement
-          if topic["requires_item"] && !item?(topic["requires_item"])
-            locked_response = topic["locked_text"] || dialogue["default"] || "I wouldn't know anything about that."
-            return success("#{npc_def['name']} says: \"#{locked_response}\"")
-          end
-
-          # Set flag if specified
-          game.set_flag(topic["sets_flag"], true) if topic["sets_flag"]
-
-          # Unlock subtopics via leads_to
-          if topic["leads_to"]
-            Array(topic["leads_to"]).each do |subtopic_id|
-              game.set_flag("dialogue_unlocked_#{subtopic_id}", true)
-            end
-          end
-
-          # Build response
-          response = "#{npc_def['name']} says: \"#{topic['text']}\""
-
-          # Append leads_to hint
-          if topic["leads_to"]
-            subtopic_names = Array(topic["leads_to"]).join(", ")
-            response += "\n\nYou could ask about: #{subtopic_names}."
-          end
-
-          success(response)
+        def says(npc_id, text, topics: [], otherwise: "shrugged")
+          npc = state.thing("npcs", npc_id)
+          [text ? event("said", npc: npc, text: text, topics: topics) : event(otherwise, npc: npc)]
         end
 
-        def find_topic_by_keyword(topics, input)
-          input_words = input.downcase.split(/\s+/)
+        def topic_locked?(npc_id, topic_id, topics)
+          topic = topics[topic_id]
+          return true if topic["requires_flag"] && !state.get_flag(topic["requires_flag"])
+          return true if topic["requires_item"] && !item?(topic["requires_item"])
+          return false if state.get_flag("dialogue_unlocked_#{npc_id}_#{topic_id}")
+          # Set by dice rolls, and in games saved before the flag named the NPC
+          return false if state.get_flag("dialogue_unlocked_#{topic_id}")
 
-          # Try keyword match
-          topics.each do |topic_id, topic_def|
-            keywords = topic_def["keywords"] || []
-            return [topic_id, topic_def] if input_words.any? { |word| keywords.any? { |kw| kw.downcase == word } }
+          topics_behind_others(topics).include?(topic_id)
+        end
+
+        # Follows leads_to from the topics nothing leads to. Topics that only
+        # lead to each other have no way in, so they do not count as locked.
+        def topics_behind_others(topics)
+          followups = ->(ids) { ids.flat_map { |id| Array(topics.dig(id, "leads_to")) - [id] } }
+          found = []
+          step = followups.call(topics.keys - followups.call(topics.keys))
+          while step.any?
+            found |= step
+            step = followups.call(step) - found
           end
-
-          # Fall back to exact topic key match
-          topic_def = topics[input.downcase]
-          return [input.downcase, topic_def] if topic_def
-
-          [nil, nil]
+          found
         end
 
-        def topic_locked_by_leads_to?(topic_id, topics)
-          topics.each_value do |other_topic|
-            leads_to = other_topic["leads_to"] || []
-            next unless Array(leads_to).include?(topic_id)
+        def give(item_name, npc_name)
+          return refuse(:give_what) if item_name.blank? || npc_name.blank?
 
-            return true unless game.get_flag("dialogue_unlocked_#{topic_id}")
-          end
-          false
-        end
+          item_id, = find_carried_item(item_name)
+          return refuse(:no_such_item) unless item_id
 
-        def handle_no_topic_match(npc_def, _dialogue)
-          failure("#{npc_def['name']} doesn't know anything about that.")
-        end
+          npc_id, npc = find_npc(npc_name)
+          return refuse(:nobody_here) unless npc
+          return refuse(:not_wanted, npc: state.thing("npcs", npc_id)) unless npc["accepts_item"] == item_id
 
-        def handle_give(item_target, npc_target)
-          return failure("Give what to whom?") unless item_target && npc_target
-
-          # Find the item
-          item_id, item_def = find_item(item_target)
-          return failure("You don't have that item.") unless item_def
-          return failure("You don't have that item.") unless item?(item_id)
-
-          # Find the NPC
-          npc_id, npc_def = find_npc(npc_target)
-          return failure("You don't see anyone like that here.") unless npc_def
-          return failure("You don't see anyone like that here.") unless npc_in_room?(npc_id)
-
-          # Check if NPC accepts this item
-          accepts_item = npc_def["accepts_item"]
-          gives_item = npc_def["gives_item"]
-          accept_message = npc_def["accept_message"]
-
-          if accepts_item == item_id
-            # Remove item from player inventory
-            new_player_state = player_state.dup
-            new_player_state["inventory"] = (new_player_state["inventory"] || []) - [item_id]
-
-            # Give reward item if specified
-            if gives_item
-              new_player_state["inventory"] ||= []
-              new_player_state["inventory"] << gives_item
-            end
-
-            update_player_state(new_player_state)
-
-            # Set quest flag if specified
-            game.set_flag(npc_def["sets_flag"], true) if npc_def["sets_flag"]
-
-            message = accept_message || "#{npc_def['name']} accepts the #{item_def['name']}."
-            if gives_item
-              reward_name = world_snapshot.dig("items", gives_item, "name") || gives_item
-              message += " In return, #{npc_def['name']} gives you a #{reward_name}."
-            end
-
-            return success(message)
-          end
-
-          failure("#{npc_def['name']} doesn't want that.")
-        end
-
-        def handle_talk_to_creature(name)
-          creature_id, creature_def = find_creature(name)
-          return failure("You don't see anyone like that here.") unless creature_def
-          return failure("You don't see anyone like that here.") unless creature_in_room?(creature_id)
-
-          talk_text = creature_def["talk_text"] || "It has no clue what you're saying."
-          success(talk_text)
-        end
-
-        def handle_attack(target)
-          return failure("Attack what?") unless target
-
-          # Find creature
-          creature_id, creature_def = find_creature(target)
-          return failure("You don't see that creature here.") unless creature_def
-          return failure("You don't see that creature here.") unless creature_in_room?(creature_id)
-          return failure("You're already fighting!") if in_combat?
-
-          # Initialize player health if not set
-          new_player_state = player_state.dup
-          starting_health = game.starting_hp || 10
-          new_player_state["health"] ||= starting_health
-          new_player_state["max_health"] ||= starting_health
-
-          # Create combat state
-          combat = {
-            "active" => true,
-            "creature_id" => creature_id,
-            "creature_health" => creature_def["health"],
-            "creature_max_health" => creature_def["health"],
-            "round_number" => 1,
-            "defending" => false
-          }
-
-          # Roll initiative
-          player_roll = rand(1..20)
-          creature_roll = rand(1..20)
-          combat["turn_order"] = player_roll >= creature_roll ? "player" : "creature"
-
-          # Build response
-          lines = []
-          lines << "You engage the #{creature_def['name']} in combat!"
-          lines << ""
-
-          if combat["turn_order"] == "player"
-            # Player goes first
-            new_player_state["combat"] = combat
-            update_player_state(new_player_state)
-
-            lines << "You strike first! What do you do?"
-            lines << "Commands: ATTACK, DEFEND, FLEE, USE [item]"
-          else
-            # Creature attacks first
-            creature_attack = creature_def["attack"] || 5
-            randomness = rand(-2..2)
-            player_defense = get_defense_bonus(new_player_state["inventory"] || [])
-
-            total_attack = creature_attack + randomness
-            damage = total_attack - player_defense
-            damage = [damage, 1].max
-
-            # Apply damage
-            new_player_state["health"] -= damage
-            new_player_state["health"] = [new_player_state["health"], 0].max
-
-            # Check if player died on first hit (unlikely but possible)
-            if new_player_state["health"] <= 0
-              update_player_state(new_player_state)
-              lines << "The #{creature_def['name']} strikes first!"
-              lines << "The creature deals #{damage} damage!"
-              lines << ""
-              lines << "=== GAME OVER ==="
-              lines << "You have been defeated by the #{creature_def['name']} before you could react!"
-              lines << ""
-              lines << "Type RESTART to try again."
-
-              new_player_state["pending_restart"] = true
-              update_player_state(new_player_state)
-              return failure(lines.join("\n"))
-            end
-
-            # Save combat state
-            new_player_state["combat"] = combat
-            update_player_state(new_player_state)
-
-            lines << "The #{creature_def['name']} strikes first!"
-            lines << "The creature deals #{damage} damage!"
-            lines << "Your health: #{new_player_state['health']}/#{new_player_state['max_health']}"
-            lines << ""
-            lines << "What do you do? (ATTACK, DEFEND, FLEE, USE [item])"
-          end
-
-          success(lines.join("\n"))
+          use_up(item_id)
+          state.set_flag(npc["sets_flag"], true) if npc["sets_flag"]
+          reward = npc["gives_item"]
+          player["inventory"] << reward if reward
+          [event("gave", item: item(item_id), npc: state.thing("npcs", npc_id), text: npc["accept_message"],
+                         reward: (item(reward) if reward))]
         end
     end
   end

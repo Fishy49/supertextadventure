@@ -104,23 +104,24 @@ module ClassicGame
           entry[r.mode == "set" ? :set : :check] << r
         end
         @hidden_dirs = Set.new
-        @reachable = compute_reachable
+        @reachable = rooms_from(section("meta")["starting_room"])
       end
 
       def flag_set?(flag)
         @flags.key?(flag) && @flags[flag][:set].any?
       end
 
-      def compute_reachable
+      # Every room a player can walk to
+      def rooms_from(start)
         rooms = section("rooms")
-        start = section("meta")["starting_room"]
         seen = Set.new
         return seen unless truthy?(rooms[start])
 
         queue = [start]
         seen << start
         until queue.empty?
-          room = rooms[queue.shift]
+          rid = queue.shift
+          room = rooms[rid]
           next unless room.is_a?(Hash)
 
           exits = room["exits"].is_a?(Hash) ? room["exits"] : {}
@@ -210,7 +211,7 @@ module ClassicGame
 
         report("info", "exit.redundant_use_item", base,
                "Exit #{direction} sets both requires and use_item to the same item; " \
-               "requires alone already lets the player through.")
+               "the player has to USE it, and requires does nothing.")
       end
 
       def lint_items
@@ -328,7 +329,7 @@ module ClassicGame
           report("warn", "topic.no_text", path, "Topic \"#{tk}\" has no text.") unless truthy?(topic["text"])
           unless topic["keywords"].is_a?(Array) && topic["keywords"].any?
             report("warn", "topic.no_keywords", path,
-                   "Topic \"#{tk}\" has no keywords, so players cannot ask about it.")
+                   "Topic \"#{tk}\" has no keywords, so players can ask about it only by typing its exact key.")
           end
           unless (truthy?(topic["requires_flag"]) || truthy?(topic["requires_item"])) && !truthy?(topic["locked_text"])
             next

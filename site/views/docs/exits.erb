@@ -50,8 +50,7 @@
   <span class="key">"to"</span>: <span class="str">"throne_room"</span>,
   <span class="key">"keywords"</span>: [<span class="str">"door"</span>, <span class="str">"iron door"</span>, <span class="str">"heavy door"</span>],
   <span class="key">"requires"</span>: <span class="str">"throne_key"</span>,
-  <span class="key">"locked_msg"</span>: <span class="str">"The iron door is locked. You need a key."</span>,
-  <span class="key">"unlocked_msg"</span>: <span class="str">"The iron door stands open."</span>
+  <span class="key">"locked_msg"</span>: <span class="str">"The iron door is locked. You need a key."</span>
 }</pre>
 
 <h2 id="complex-fields" class="doc-section text-3xl pt-8 pb-3 border-b border-terminal-dim">Complex Exit Fields</h2>
@@ -95,7 +94,7 @@
       <td><code>unlocked_msg</code></td>
       <td>string</td>
       <td><span class="badge badge-optional">optional</span></td>
-      <td>Message shown when the exit is available/unlocked.</td>
+      <td>Shown with the room once the exit has been unlocked, by an item used on it or by a dice roll.</td>
     </tr>
   </tbody>
 </table>
@@ -114,7 +113,8 @@
   <span class="key">"permanently_unlock"</span>: <span class="bool">true</span>,
   <span class="key">"consume_item"</span>: <span class="bool">true</span>,
   <span class="key">"sets_flag"</span>: <span class="str">"secret_chamber_unlocked"</span>,
-  <span class="key">"locked_msg"</span>: <span class="str">"An iron gate blocks the passage."</span>
+  <span class="key">"locked_msg"</span>: <span class="str">"An iron gate blocks the passage."</span>,
+  <span class="key">"unlocked_msg"</span>: <span class="str">"The iron gate stands open."</span>
 }</pre>
 
 <table class="doc-table mt-4">
@@ -138,7 +138,7 @@
       <td><code>permanently_unlock</code></td>
       <td>boolean</td>
       <td><code>false</code></td>
-      <td>If <code>true</code>, the exit stays unlocked permanently after first use.</td>
+      <td>If <code>true</code>, the exit stays unlocked. If <code>false</code>, it opens for one passage and then locks again.</td>
     </tr>
     <tr>
       <td><code>consume_item</code></td>
@@ -150,7 +150,7 @@
       <td><code>sets_flag</code></td>
       <td>string</td>
       <td> - </td>
-      <td>Global flag set to <code>true</code> when the exit is unlocked or used.</td>
+      <td>Global flag set to <code>true</code> when the exit is unlocked with the item.</td>
     </tr>
   </tbody>
 </table>
@@ -184,7 +184,7 @@
     <tr>
       <td><code>reveal_msg</code></td>
       <td>string</td>
-      <td>Message shown when the exit is revealed.</td>
+      <td>Message shown when the exit is revealed, and with the room from then on.</td>
     </tr>
   </tbody>
 </table>
@@ -219,7 +219,7 @@
 
   <div class="border-l-2 border-terminal-dim pl-4">
     <div class="text-terminal-bright">3. Via flag</div>
-    <p class="text-terminal-dim pt-1">Use <code>requires_flag</code> - when the flag is set, the exit auto-reveals.</p>
+    <p class="text-terminal-dim pt-1">Give the hidden exit a <code>requires_flag</code>: it shows, and opens, once that flag is set.</p>
   </div>
 </div>
 

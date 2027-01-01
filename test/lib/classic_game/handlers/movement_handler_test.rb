@@ -52,13 +52,6 @@ class MovementHandlerTest < ActiveSupport::TestCase
     assert_includes result[:response], "Books line every wall"
   end
 
-  test "state_changes includes moved flag and room id" do
-    result = execute("go north")
-
-    assert result[:state_changes][:moved]
-    assert_equal "library", result[:state_changes][:room]
-  end
-
   test "records room in visited_rooms on first visit" do
     execute("go north")
 
@@ -195,12 +188,12 @@ class MovementHandlerTest < ActiveSupport::TestCase
 
     def execute(input)
       command = ClassicGame::CommandParser.parse(input)
-      ClassicGame::Handlers::MovementHandler.new(game: @game, user_id: USER_ID).handle(command)
+      told(ClassicGame::Handlers::MovementHandler.new(state: @game, player_id: USER_ID).handle(command), USER_ID)
     end
 
     def move_north(game)
       command = ClassicGame::CommandParser.parse("go north")
-      ClassicGame::Handlers::MovementHandler.new(game: game, user_id: USER_ID).handle(command)
+      told(ClassicGame::Handlers::MovementHandler.new(state: game, player_id: USER_ID).handle(command), USER_ID)
     end
 
     def locked_vault_world(require_item:)

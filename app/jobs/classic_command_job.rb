@@ -7,66 +7,24 @@ class ClassicCommandJob < ApplicationJob
     # Small delay to ensure user message broadcasts first
     sleep(0.1)
 
-    message = Message.find(message_id)
-    game = message.game
+    # A RESTART may have cleared the message already
+    game = Message.find_by(id: message_id)&.game
+    return unless game
 
-    # Execute the command through the classic game engine
-    user = message.game_user&.user || User.find(game.created_by)
-    result = ClassicGame::Engine.execute(
-      game: game,
-      user: user,
-      command_text: message.content
-    )
-
-    broadcast_dice_roll(game, message, result)
-    sync_classic_sidebar(game, user, message.game_user)
-
-    # Create response message (will auto-broadcast via callback)
-    Message.create!(
-      game: game,
-      content: result[:response]
-      # NOTE: no game_user_id, so it's a "host" message from the game engine
-    )
+    # Jobs can start in any order, so each one plays every waiting line up to
+    # its own, oldest first. The next job then finds nothing left to play.
+    nil while play_next_line(game.reload, message_id)
   end
 
   private
 
-    def broadcast_dice_roll(game, message, result)
-      return unless result[:dice_roll]
+    def play_next_line(game, up_to_id)
+      game.with_lock do
+        message = game.messages.where(pending: true, id: ..up_to_id).oldest.first
+        next unless message
 
-      Message.create!(
-        game: game,
-        game_user: message.game_user,
-        event_type: "roll",
-        event_data: result[:dice_roll],
-        content: ""
-      )
-    end
-
-    def sync_classic_sidebar(game, user, game_user)
-      return unless game_user && game.classic?
-
-      player_state = game.player_state(user.id)
-      new_health = player_state["health"]
-
-      # Sync health without callbacks - the engine already reports health in output
-      if new_health && new_health != game_user.current_health
-        game_user.update_columns(current_health: new_health) # rubocop:disable Rails/SkipsModelValidations
-        game_user.reload
+        message.update_columns(pending: false) # rubocop:disable Rails/SkipsModelValidations
+        ClassicPlay.new(game).command(message.game_user, message.content)
       end
-
-      # Broadcast updated player partial (health, room, etc.)
-      game_user.broadcast_replace_to(game, :players, target: "game_user_#{game_user.id}",
-                                                     partial: "/games/player",
-                                                     locals: { game_user: game_user, for_host: false })
-
-      # Broadcast updated inventory partial on both player and host streams - when a
-      # host is also a player (dev mode), they only subscribe to :host_players.
-      game_user.broadcast_replace_to(game, :players, target: "player_inventory_#{user.id}",
-                                                     partial: "/games/inventory",
-                                                     locals: { game: game, user: user })
-      game_user.broadcast_replace_to(game, :host_players, target: "player_inventory_#{user.id}",
-                                                          partial: "/games/inventory",
-                                                          locals: { game: game, user: user })
     end
 end

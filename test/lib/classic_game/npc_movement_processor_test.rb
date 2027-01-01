@@ -32,10 +32,56 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
     game = build_game(world_data: world, player_id: USER_ID,
                       player_state: player_state_in("room_a"))
 
-    3.times { ClassicGame::NpcMovementProcessor.process(game: game, user_id: USER_ID) }
+    3.times { ClassicGame::NpcMovementProcessor.process(game) }
 
     assert_not_includes game.room_state("room_a")["npcs"], "guard"
     assert_includes game.room_state("room_b")["npcs"], "guard"
+  end
+
+  test "a patrol stop without a duration lasts one turn" do
+    world = build_world(
+      rooms: { "hall" => { "name" => "Hall", "description" => "Long.", "npcs" => ["guard"], "exits" => {} },
+               "yard" => { "name" => "Yard", "description" => "Open.", "exits" => {} } },
+      npcs: { "guard" => { "name" => "Guard",
+                           "movement" => { "type" => "patrol", "schedule" => [{ "room" => "hall" }, { "room" => "yard" }] } } }
+    )
+    game = build_game(world_data: world)
+
+    replies = Array.new(3) { execute_engine(game, FakeUser.new(USER_ID), "look")[:response] }
+
+    assert_no_match(/leaves/, replies[0])
+    assert_match(/The Guard leaves/, replies[1])
+    assert_match(/The Guard arrives/, replies[2])
+  end
+
+  test "a patrol placed in no room starts at its first stop, and stays dead once killed" do
+    patrol = { "type" => "patrol", "schedule" => [{ "room" => "hall", "duration" => 1 }, { "room" => "yard", "duration" => 1 }] }
+    world = build_world(
+      rooms: { "hall" => { "name" => "Hall", "description" => "Long.", "exits" => {} },
+               "yard" => { "name" => "Yard", "description" => "Open.", "exits" => {} } },
+      npcs: { "cook" => { "name" => "Cook", "movement" => patrol } },
+      creatures: { "rat" => { "name" => "Rat", "health" => 1, "attack" => 1, "movement" => patrol } }
+    )
+    game = build_game(world_data: world)
+
+    assert_match(/Present: Cook\n\nCreatures: Rat/, told([ClassicGame::Engine.opening(game)])[:response])
+    play game, "attack rat", "attack"
+    replies = Array.new(6) { play(game, "look") }
+    assert_match(/The Cook leaves/, replies.join)
+    assert_match(/The Cook arrives/, replies.join)
+    assert_no_match(/Rat/, replies.join)
+  end
+
+  test "a triggered character placed in no room arrives when the flag is set" do
+    arrival = { "type" => "triggered", "trigger_flag" => "bell", "destination" => "hall" }
+    world = build_world(rooms: { "hall" => { "name" => "Hall", "description" => "Long.", "exits" => {} } },
+                        npcs: { "cook" => { "name" => "Cook", "movement" => arrival } })
+    game = build_game(world_data: world)
+
+    assert_no_match(/Cook/, play(game, "look"))
+    game.set_flag("bell", true)
+    assert_match(/The Cook arrives/, play(game, "look"))
+    assert_match(/Present: Cook/, play(game, "look"))
   end
 
   test "patrol NPC cycles back to first room" do
@@ -61,7 +107,7 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
     game = build_game(world_data: world, player_id: USER_ID,
                       player_state: player_state_in("room_c"))
 
-    5.times { ClassicGame::NpcMovementProcessor.process(game: game, user_id: USER_ID) }
+    5.times { ClassicGame::NpcMovementProcessor.process(game) }
 
     assert_includes game.room_state("room_a")["npcs"], "guard"
     assert_not_includes game.room_state("room_b")["npcs"], "guard"
@@ -91,7 +137,7 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
     game = build_game(world_data: world, player_id: USER_ID,
                       player_state: player_state_in("tavern"))
 
-    3.times { ClassicGame::NpcMovementProcessor.process(game: game, user_id: USER_ID) }
+    3.times { ClassicGame::NpcMovementProcessor.process(game) }
 
     assert_includes game.room_state("tavern")["npcs"], "barkeep"
     assert_not_includes game.room_state("storage")["npcs"] || [], "barkeep"
@@ -121,18 +167,35 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
     ps = player_state_in("tavern")
     game = build_game(world_data: world, player_id: USER_ID, player_state: ps)
 
-    3.times { ClassicGame::NpcMovementProcessor.process(game: game, user_id: USER_ID) }
+    3.times { ClassicGame::NpcMovementProcessor.process(game) }
 
     assert_includes game.room_state("tavern")["npcs"], "barkeep"
 
     # Move player out of tavern
     ps["current_room"] = "other_room"
-    game.update_player_state(USER_ID, ps)
+    put_player(game, ps)
 
-    ClassicGame::NpcMovementProcessor.process(game: game, user_id: USER_ID)
+    ClassicGame::NpcMovementProcessor.process(game)
 
     assert_includes game.room_state("storage")["npcs"], "barkeep"
     assert_not_includes game.room_state("tavern")["npcs"], "barkeep"
+  end
+
+  test "a patrol waits for every player, not only the one whose turn it is" do
+    rooms = %w[tavern storage garden].index_with { |id| { "name" => id.capitalize, "description" => "#{id}." } }
+    stops = [{ "room" => "tavern" }, { "room" => "storage", "blocked_while_player_in" => ["tavern"] }]
+    world = build_world(starting_room: "garden", rooms: rooms,
+                        npcs: { "barkeep" => { "name" => "Barkeep",
+                                               "movement" => { "type" => "patrol", "schedule" => stops } } })
+    game = build_game(world_data: world, player_id: USER_ID, player_state: player_state_in("garden"))
+    game.player_state(2)["current_room"] = "tavern"
+
+    4.times { ClassicGame::NpcMovementProcessor.process(game) }
+    assert_equal ["barkeep"], game.room_state("tavern")["npcs"]
+
+    game.player_state(2)["current_room"] = "garden"
+    ClassicGame::NpcMovementProcessor.process(game)
+    assert_equal ["barkeep"], game.room_state("storage")["npcs"]
   end
 
   # ─── Triggered movement tests ───────────────────────────────────────────────
@@ -159,7 +222,7 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
                       player_state: player_state_in("hall"))
     game.set_flag("alarm", true)
 
-    ClassicGame::NpcMovementProcessor.process(game: game, user_id: USER_ID)
+    ClassicGame::NpcMovementProcessor.process(game)
 
     assert_not_includes game.room_state("cave")["creatures"], "bat"
     assert_includes game.room_state("hall")["creatures"], "bat"
@@ -187,7 +250,7 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
                       player_state: player_state_in("hall"))
     game.set_flag("alarm", true)
 
-    2.times { ClassicGame::NpcMovementProcessor.process(game: game, user_id: USER_ID) }
+    2.times { ClassicGame::NpcMovementProcessor.process(game) }
 
     assert_includes game.room_state("hall")["creatures"], "bat"
     assert_not_includes game.room_state("cave")["creatures"] || [], "bat"
@@ -214,7 +277,7 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
     game = build_game(world_data: world, player_id: USER_ID,
                       player_state: player_state_in("hall"))
 
-    ClassicGame::NpcMovementProcessor.process(game: game, user_id: USER_ID)
+    ClassicGame::NpcMovementProcessor.process(game)
 
     assert_includes game.room_state("cave")["creatures"], "bat"
     assert_not_includes game.room_state("hall")["creatures"] || [], "bat"
@@ -247,7 +310,7 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
                       player_state: player_state_in("tavern"))
 
     messages = []
-    3.times { messages = ClassicGame::NpcMovementProcessor.process(game: game, user_id: USER_ID) }
+    3.times { messages = told(ClassicGame::NpcMovementProcessor.process(game), USER_ID)[:response] }
 
     assert_includes messages, "The Barkeep heads to the back."
   end
@@ -277,7 +340,7 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
                       player_state: player_state_in("storage"))
 
     messages = []
-    3.times { messages = ClassicGame::NpcMovementProcessor.process(game: game, user_id: USER_ID) }
+    3.times { messages = told(ClassicGame::NpcMovementProcessor.process(game), USER_ID)[:response] }
 
     assert_includes messages, "The Barkeep arrives."
   end
@@ -307,7 +370,7 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
                       player_state: player_state_in("room_c"))
 
     messages = []
-    3.times { messages = ClassicGame::NpcMovementProcessor.process(game: game, user_id: USER_ID) }
+    3.times { messages = told(ClassicGame::NpcMovementProcessor.process(game), USER_ID)[:response] }
 
     assert_empty messages
   end
@@ -336,7 +399,7 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
                       player_state: player_state_in("room_a"))
 
     messages = []
-    3.times { messages = ClassicGame::NpcMovementProcessor.process(game: game, user_id: USER_ID) }
+    3.times { messages = told(ClassicGame::NpcMovementProcessor.process(game), USER_ID)[:response] }
 
     assert_includes messages, "The Guard leaves."
   end
@@ -363,10 +426,10 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
         }
       }
     )
-    combat_state = player_state_in("cave", combat: { "active" => true, "creature_id" => "wolf" })
+    combat_state = player_state_in("cave", fighting: "wolf")
     game = build_game(world_data: world, player_id: USER_ID, player_state: combat_state)
 
-    3.times { ClassicGame::NpcMovementProcessor.process(game: game, user_id: USER_ID) }
+    3.times { ClassicGame::NpcMovementProcessor.process(game) }
 
     assert_includes game.room_state("cave")["creatures"], "wolf"
   end
@@ -381,7 +444,7 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
     game = build_game(world_data: world, player_id: USER_ID,
                       player_state: player_state_in("room_a"))
 
-    5.times { ClassicGame::NpcMovementProcessor.process(game: game, user_id: USER_ID) }
+    5.times { ClassicGame::NpcMovementProcessor.process(game) }
 
     assert_equal 5, game.turn_count
   end
@@ -411,7 +474,7 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
     game = build_game(world_data: world, player_id: USER_ID,
                       player_state: player_state_in("hall"))
 
-    3.times { ClassicGame::NpcMovementProcessor.process(game: game, user_id: USER_ID) }
+    3.times { ClassicGame::NpcMovementProcessor.process(game) }
 
     assert_not_includes game.room_state("cave")["creatures"], "bat"
     assert_includes game.room_state("hall")["creatures"], "bat"

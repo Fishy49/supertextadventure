@@ -87,6 +87,10 @@ module ClassicGame
       assert_includes out, "starting room: start"
       assert_includes out, "rooms 2, items 1"
 
+      world("set", @file, "goal", '{"item":"key"}')
+      assert_includes world("show", @file)[1], "goal: item key"
+      assert_equal({ "item" => "key" }, JSON.parse(world("show", @file, "--json")[1])["goal"])
+
       _, out, = world("show", @file, "items.key")
       assert_equal "Key", JSON.parse(out)["name"]
       assert_equal 2, world("show", @file, "items.nothing").first
@@ -109,16 +113,41 @@ module ClassicGame
       assert_includes out, "no references to 'ghost'"
     end
 
+    test "check plays the world to its goal" do
+      world("new", @file)
+      world("add", @file, "rooms", "pit")
+      world("add", @file, "rooms", "hall")
+      world("link", @file, "start", "down", "pit")
+      world("link", @file, "start", "north", "hall", "--both")
+      assert_includes world("check", @file)[1], "  no goal\n"
+
+      world("set", @file, "goal", '{"room":"hall"}')
+      status, out, = world("check", @file)
+      assert_equal 0, status
+      assert_match(/  winnable: 3 states in [\d.]+s\n  shortest win: go north\n  dead end: go down\n/, out)
+      assert_equal 1, world("check", @file, "--strict").first
+      _, out, = world("check", @file, "--json")
+      assert_equal ["winnable", [["go down"]]], JSON.parse(out)["goal"].values_at("verdict", "dead_ends")
+
+      assert_match(/  not proven: 1 states in [\d.]+s, stopped by the limit on states\n/, world("check", @file, "--seconds", "0")[1])
+      world("unlink", @file, "start", "north")
+      status, out, = world("check", @file)
+      assert_equal 1, status
+      assert_includes out, "  not winnable: 2 states"
+    end
+
     test "rename and rm cascade, and edits that break the world exit 1 but still write" do
       world("new", @file)
       world("add", @file, "rooms", "hall")
       world("link", @file, "start", "north", "hall", "--both")
       world("add", @file, "items", "key", "--in", "hall")
+      world("set", @file, "goal", '{"item":"key"}')
 
       status, out, = world("rename", @file, "items", "key", "brass_key")
       assert_equal 0, status
       assert_includes out, "updated rooms.hall.items.0"
       assert_equal ["brass_key"], data.dig("rooms", "hall", "items")
+      assert_equal({ "item" => "brass_key" }, data["goal"])
 
       assert_equal 0, world("rm", @file, "rooms", "hall").first
       assert_equal({}, data.dig("rooms", "start", "exits"))
@@ -182,7 +211,28 @@ module ClassicGame
       result = JSON.parse(out)
       assert result["ok"]
       assert_equal(%w[command expect], result["steps"].pluck("kind"))
-      assert_equal "start", result.dig("state", "room")
+      assert_equal "start", result.dig("view", "room", "id")
+    end
+
+    test "view, act and propose play one game from call to call" do
+      saved = File.join(@dir, "game.json")
+      ask = lambda do |*args|
+        status, out, = world(args.first, Rails.root.join("games/the_crystal_quest.json"), *args.drop(1), "--save", saved)
+        [status, JSON.parse(out)]
+      end
+
+      assert_equal "tavern", ask.call("view").last["room"]["id"]
+      status, answer = ask.call("act", "go north")
+      assert_equal [0, "forest_edge"], [status, answer["view"]["room"]["id"]]
+      assert_equal "forest_edge", ask.call("view").last["room"]["id"]
+      assert_equal "tavern", ask.call("view", "--player", "2").last["room"]["id"]
+
+      status, answer = ask.call("propose", '{"do":"move","item":"power_crystal","player":"1"}')
+      assert_equal [0, %w[vanished received]], [status, answer["events"].pluck("type")]
+      assert_equal ["power_crystal"], ask.call("view").last["inventory"].pluck("id")
+      status, answer = ask.call("propose", '{"do":"set_flag","flag":"gate"}')
+      assert_equal [1, "no_such_flag"], [status, answer["events"].first["reason"]]
+      assert_equal 2, world("propose", @file, "{nonsense").first
     end
 
     test "explain lists codes and describes one" do
@@ -197,7 +247,7 @@ module ClassicGame
 
     test "every contract and lint code has an explanation" do
       codes = %w[schema.invalid starting_room.missing ref.missing topic.missing
-                 dice.outcomes dice.consume_on attack_condition.invalid]
+                 dice.outcomes dice.consume_on attack_condition.invalid container.placed_twice]
       (codes + WorldLinter::LINT_CODES).each do |code|
         assert Cli::Inspect::EXPLANATIONS.key?(code), "no explanation for #{code}"
       end

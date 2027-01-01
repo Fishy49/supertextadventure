@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 class WorldsController < ApplicationController
+  before_action :require_owner
   before_action :set_world, only: %i[show edit update destroy]
 
   def index
@@ -46,8 +47,12 @@ class WorldsController < ApplicationController
   end
 
   def destroy
-    @world.destroy
-    redirect_to worlds_path, notice: "World deleted successfully"
+    notice = if @world.destroy
+               "World deleted successfully"
+             else
+               "#{@world.name} is still used by #{helpers.pluralize(@world.games.count, 'game')}. Not deleted."
+             end
+    redirect_to worlds_path, notice: notice
   end
 
   private

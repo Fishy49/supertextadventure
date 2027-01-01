@@ -9,9 +9,11 @@
         <%= f.submit class: "button", value: "Delete" %>
       <% end %>
     </div>
-  <% else %>
+  <% elsif token.user %>
     <div class="text-center w-full">
       Token redeemed by user "<span class="underline font-bold"><%= token.user.username %></span>" on <%= token.updated_at.strftime("%m/%d/%Y") %> at <%= token.updated_at.strftime("%I:%M%p") %>
     </div>
+  <% else %>
+    <div class="text-center w-full">Expired unused on <%= token.expires_at&.strftime("%m/%d/%Y") %></div>
   <% end %>
 </div>

@@ -16,11 +16,6 @@ class SecurityTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
   end
 
-  test "unauthenticated GET /games/list redirects to login" do
-    get games_list_url
-    assert_redirected_to root_path
-  end
-
   test "unauthenticated GET /users redirects to login" do
     get users_url
     assert_redirected_to root_path
@@ -125,6 +120,32 @@ class SecurityTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
+  # ─── Authorization: only owner can touch worlds ───────────────────────────
+
+  test "non-owner cannot see, change or delete a world" do
+    log_in_as users(:player1)
+    world = worlds(:qa_test_world)
+
+    get worlds_url
+    assert_redirected_to root_path
+    get edit_world_url(world)
+    assert_redirected_to root_path
+    patch world_url(world), params: { world: { name: "Mine now" } }
+    assert_redirected_to root_path
+    assert_no_difference("World.count") { delete world_url(world) }
+    assert_equal "QA Test World", world.reload.name
+  end
+
+  test "owner can open and delete a world" do
+    log_in_as users(:owner)
+
+    world = World.create!(name: "Spare", description: "Nobody plays it")
+
+    get edit_world_url(world)
+    assert_response :ok
+    assert_difference("World.count", -1) { delete world_url(world) }
+  end
+
   # ─── Host-only controller access ──────────────────────────────────────────
 
   test "non-host cannot update current context" do
@@ -154,6 +175,52 @@ class SecurityTest < ActionDispatch::IntegrationTest
     post create_message_url,
          params: { message: { game_id: game.id, content: "intruder" } }
     assert_response :forbidden
+  end
+
+  test "a player always posts as themselves" do
+    game = chat_game
+    ann = game.game_users.create!(user: users(:player1), character_name: "Ann")
+    bob = game.game_users.create!(user: users(:player2), character_name: "Bob")
+    log_in_as users(:player1)
+
+    say game, "as Bob", game_user_id: bob.id
+    say game, "as the narrator", game_user_id: nil
+    say game, "as nobody"
+
+    assert_equal [ann.id], game.messages.distinct.pluck(:game_user_id)
+  end
+
+  test "a muted player cannot post" do
+    game = chat_game
+    game.game_users.create!(user: users(:player1), character_name: "Ann", can_message: false)
+    log_in_as users(:player1)
+
+    assert_no_difference("Message.count") { say game, "let me speak" }
+    assert_response :forbidden
+  end
+
+  test "a player cannot post into a game they are not in" do
+    mine = chat_game
+    mine.game_users.create!(user: users(:player1), character_name: "Ann")
+    theirs = chat_game
+    log_in_as users(:player1)
+
+    post create_message_url(game_id: mine.id), params: { message: { game_id: theirs.id, content: "sneaky" } },
+                                               headers: { "Accept" => "text/vnd.turbo-stream.html" }
+
+    assert_empty theirs.messages
+  end
+
+  test "nobody can take over or create a game in someone else's name" do
+    game = chat_game
+    log_in_as users(:player1)
+
+    patch game_url(id: game.uuid), params: { game: { created_by: users(:player1).id } },
+                                   headers: { "Accept" => "text/vnd.turbo-stream.html" }
+    assert_equal users(:owner).id, game.reload.created_by
+
+    post games_url, params: { game: { name: "Forged", game_type: "chat", created_by: users(:owner).id } }
+    assert_equal users(:player1).id, Game.find_by!(name: "Forged").created_by
   end
 
   # ─── CSP headers include Google Fonts allowlist ────────────────────────────
@@ -201,7 +268,8 @@ class SecurityTest < ActionDispatch::IntegrationTest
 
   private
 
-    def log_in_as(user)
-      post sessions_url, params: { username: user.username, password: "testpassword" }
+    def chat_game
+      Game.create!(name: "Chat #{SecureRandom.hex(4)}", game_type: "chat", status: "open", max_players: 4,
+                   created_by: users(:owner).id)
     end
 end

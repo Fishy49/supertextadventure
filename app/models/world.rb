@@ -10,9 +10,6 @@ class World < ApplicationRecord
   # Set default structure for world_data
   after_initialize :set_default_world_data, if: :new_record?
   before_validation :fill_meta_defaults
-  after_save :dump_to_file, if: :sync_enabled?
-
-  attr_accessor :skip_file_dump
 
   def rooms
     world_data["rooms"] || {}
@@ -81,44 +78,5 @@ class World < ApplicationRecord
       return if world_data.blank?
 
       contract_errors.each { |e| errors.add(:world_data, e[:message]) }
-    end
-
-    def sync_enabled?
-      ENV["ENABLE_WORLD_SYNC"] == "true" && !skip_file_dump
-    end
-
-    def dump_to_file
-      sync_dir = Rails.root.join("tmp/worlds")
-      FileUtils.mkdir_p(sync_dir)
-
-      file_path = sync_dir.join("#{id}.json")
-
-      # Read old content if file exists
-      old_data = nil
-      if File.exist?(file_path)
-        begin
-          old_data = JSON.parse(File.read(file_path))
-        rescue JSON::ParserError
-          # Ignore parse errors for old file
-        end
-      end
-
-      # Write new content
-      File.write(file_path, JSON.pretty_generate(world_data))
-
-      # Show diff if old data existed
-      if old_data
-        changes = JsonDiff.diff(old_data, world_data)
-        if changes.any?
-          SYNC_LOGGER.info ""
-          SYNC_LOGGER.info "World ##{id} (#{name}) changed:"
-          SYNC_LOGGER.info JsonDiff.format_changes(changes, world_data)
-          SYNC_LOGGER.info ""
-        end
-      else
-        SYNC_LOGGER.info "Dumped World ##{id} (#{name}) to #{file_path}"
-      end
-    rescue StandardError => e
-      SYNC_LOGGER.error "Failed to dump World ##{id}: #{e.message}"
     end
 end

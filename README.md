@@ -103,6 +103,11 @@ again. The file then replaces the world of the same name, so change a shipped
 world in its file, not on the Worlds page. Games already being played keep
 their own copy until someone types RESTART.
 
+## World Builder
+
+The in-browser builder (`app/javascript/world_builder/builder.js`) is frozen
+pending Rick's decision: fixes only, no new features and no refactoring.
+
 ## Website and Docs
 
 The public site and the Classic Game Engine documentation live in `site/` and

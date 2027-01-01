@@ -26,6 +26,10 @@ state and the same command always give the same result.
 
 ## World Definition Format
 
+`goal` is optional. It names exactly one of `flag`, `room` or `item`. When the
+flag is set, or a living player is in the room or has the item, everyone is
+told that the game is won, once.
+
 Worlds are defined in JSONB with the following structure:
 
 ```json
@@ -33,6 +37,10 @@ Worlds are defined in JSONB with the following structure:
   "meta": {
     "starting_room": "entrance",
     "version": "1.0"
+  },
+  "goal": {
+    "flag": "crown_returned",
+    "text": "The king is home."
   },
   "rooms": {
     "room_id": {

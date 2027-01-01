@@ -6,6 +6,7 @@
     "version": "1.0",
     "author": "tests"
   },
+  "goal": { "flag": "quest_done", "text": "You did everything." },
   "rooms": {
     "hall": {
       "name": "Hall",

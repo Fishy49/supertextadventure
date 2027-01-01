@@ -51,6 +51,12 @@ Sections are `rooms`, `items`, `npcs`, `creatures`. Ids are keys inside those
 sections and cannot contain dots or spaces. Paths are dotted and may index
 arrays: `rooms.cellar.items.0`.
 
+## The goal
+
+A world says what wins it with one of `flag`, `room` or `item`, and an
+ending for everyone to read:
+`bin/world set FILE goal '{"flag":"crown_returned","text":"The king is home."}'`
+
 ## Batches
 
 `apply` takes an array of objects with an `op` and the same parameters as the

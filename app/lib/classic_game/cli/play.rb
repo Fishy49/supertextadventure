@@ -77,6 +77,7 @@ module ClassicGame
           out.puts "turns: #{view['turns']}"
           doing = { "fighting" => "in combat", "rolling" => "dice roll pending", "dead" => "dead" }[view["status"]]
           out.puts doing if doing
+          out.puts "goal reached" if view["won"]
         end
 
         def emit_result(result)

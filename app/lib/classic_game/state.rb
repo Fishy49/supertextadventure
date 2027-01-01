@@ -120,6 +120,24 @@ module ClassicGame
       data["player_states"].each_value.any? { |player| player["fighting"] == creature_id }
     end
 
+    # True once in a game: the first time the goal is reached
+    def win
+      return false if data["won"] || !goal_reached?
+
+      data["won"] = true
+    end
+
+    # By a flag that is set, or by a living player who is in the room or has the item
+    def goal_reached?
+      goal = world["goal"]
+      return false unless goal
+
+      living = data["player_states"].values.select { |player| player["health"].positive? }
+      get_flag(goal["flag"]) || living.any? do |player|
+        player["current_room"] == goal["room"] || player["inventory"].include?(goal["item"])
+      end
+    end
+
     def room_state(room_id)
       data["room_states"][room_id.to_s] ||= {
         "items" => [*world.dig("rooms", room_id, "items")],

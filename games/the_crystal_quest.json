@@ -5,6 +5,10 @@
     "starting_room": "tavern",
     "version": "1.0"
   },
+  "goal": {
+    "flag": "quest_complete",
+    "text": "The Crystal of Power is back in safe hands, and your name will be told by this fire for years."
+  },
   "rooms": {
     "tavern": {
       "name": "The Rusty Flagon",

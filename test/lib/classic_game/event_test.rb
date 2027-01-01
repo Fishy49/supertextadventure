@@ -46,6 +46,13 @@ module ClassicGame
       assert_told "use lever", "Clunk!", "A new exit is revealed: WEST."
     end
 
+    test "reaching the goal is told to everyone" do
+      @game.world["goal"] = { "item" => "lamp", "text" => "Light at last!" }
+
+      assert_told "take lamp", "You take the Lamp.\n\nLight at last!\n\n=== YOU HAVE WON ===",
+                  "Ann takes the Lamp.\n\nLight at last!\n\n=== Ann HAS WON ===", "Light at last!\n\n=== Ann HAS WON ==="
+    end
+
     test "coming and going is seen in the room left and in the room entered" do
       assert_told "north", "=== Hall ===\n\nLong.\n\nAlso here: Cid\n\nExits: SOUTH", "Ann leaves (NORTH).", "Ann arrives."
       events = type("south")

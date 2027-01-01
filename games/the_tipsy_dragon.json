@@ -7,6 +7,11 @@
     "description": "A humorous introductory adventure. You wake up in a tavern cellar with no memory of last night and an enormous tab to settle."
   },
 
+  "goal": {
+    "flag": "debt_paid",
+    "text": "Your tab is settled. You are free to go, with a pan, a headache, and a song about a boar."
+  },
+
   "rooms": {
     "cellar": {
       "name": "The Tavern Cellar",

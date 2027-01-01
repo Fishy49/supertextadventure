@@ -128,6 +128,31 @@ module ClassicGame
       assert_equal "You use the Sign.", play(game, "use sign")
     end
 
+    test "the goal is reached by a flag, a room or an item, and only once in a game" do
+      bell = { "name" => "Bell", "on_use" => { "type" => "unlock", "sets_flag" => "rung" } }
+      goals = { { "flag" => "rung" } => "use bell", { "room" => "hall" } => "north", { "item" => "gem" } => "take gem" }
+      goals.each do |goal, winning|
+        world = build_world(items: { "gem" => { "name" => "Gem" }, "bell" => bell.merge("takeable" => false) },
+                            rooms: { "den" => { "name" => "Den", "description" => "Dark.", "exits" => { "north" => "hall" }, "items" => %w[gem bell] },
+                                     "hall" => { "name" => "Hall", "description" => "Long.", "exits" => { "south" => "den" } } })
+        game = build_game(world_data: world.merge("goal" => goal.merge("text" => "It is done.")))
+
+        assert_not_includes play(game, "look"), "WON"
+        assert_match(/\n\nIt is done\.\n\n=== YOU HAVE WON ===\z/, play(game, winning), goal)
+        assert_not_includes play(game, "look"), "WON"
+        play game, "restart", "yes"
+        assert_includes play(game, winning), "=== YOU HAVE WON ==="
+      end
+    end
+
+    test "a dead player in the goal's room has not reached it" do
+      ogre = { "name" => "Ogre", "health" => 50, "attack" => 100, "hostile" => true }
+      world = build_world(rooms: { "den" => { "name" => "Den", "description" => "Dark.", "exits" => {}, "creatures" => ["ogre"] } }, creatures: { "ogre" => ogre })
+      game = build_game(world_data: world.merge("goal" => { "room" => "den" }), player_state: player_state_in("den", fighting: "ogre"))
+
+      assert_not_includes play(game, "attack"), "WON"
+    end
+
     test "two players cannot both kill the same creature" do
       game = two_players_fighting_a_rat
 

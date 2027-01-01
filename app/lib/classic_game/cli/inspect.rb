@@ -89,6 +89,7 @@ module ClassicGame
         out.puts "#{summary['name']} (#{file})"
         out.puts "  #{summary['description']}" if summary["description"].present?
         out.puts "  starting room: #{summary['starting_room']}"
+        out.puts "  goal: #{summary['goal'].except('text').to_a.join(' ')}" if summary["goal"]
         out.puts "  rooms #{summary['counts']['rooms']}, items #{summary['counts']['items']}, " \
                  "npcs #{summary['counts']['npcs']}, creatures #{summary['counts']['creatures']}, " \
                  "flags #{summary['counts']['flags']}"
@@ -192,7 +193,7 @@ module ClassicGame
           counts["flags"] = WorldPaths.collect_refs(world).select { |r| r.kind == "flag" }.map(&:id).uniq.size
           {
             "name" => meta["name"], "description" => meta["description"], "starting_room" => meta["starting_room"],
-            "counts" => counts,
+            "goal" => world["goal"], "counts" => counts,
             "check" => "#{linter.errors.size} errors, #{linter.warnings.size} warnings, #{linter.infos.size} info"
           }
         end

@@ -52,7 +52,7 @@ class FullGameSystemTest < ActiveSupport::TestCase
         items: items_data,
         npcs: npcs_data,
         creatures: creatures_data
-      )
+      ).merge("goal" => { "item" => "victory_crown", "text" => "All hail!" })
     end
 
     def rooms_data
@@ -482,6 +482,7 @@ class FullGameSystemTest < ActiveSupport::TestCase
       r = ex(game, user, "take crown")
       assert r[:success]
       assert_includes game.player_state(USER_ID)["inventory"], "victory_crown"
+      assert_includes r[:response], "All hail!\n\n=== YOU HAVE WON ==="
     end
 
     # Phase 9: NPC movement - merchant patrols entrance ↔ storeroom

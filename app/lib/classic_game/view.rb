@@ -53,6 +53,7 @@ module ClassicGame
         "status" => state.status(player_id),
         "health" => player["health"],
         "max_health" => player["max_health"],
+        "won" => state.data["won"],
         "fighting" => (fighting if player["fighting"]),
         "room" => View.room(state, room_id, reader: player_id),
         "inventory" => player["inventory"].map { |id| carried(id) },

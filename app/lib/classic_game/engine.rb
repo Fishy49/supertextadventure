@@ -26,11 +26,17 @@ module ClassicGame
       { events: events, state: new_state }
     end
 
+    def self.victory(state, player_id)
+      return [] unless state.win
+
+      [Event.build(state, "won", player_id: player_id, text: state.world.dig("goal", "text"))]
+    end
+
     # A restart starts over in latest_world, if there is a newer one.
     def self.execute(state:, player_id:, command_text:, latest_world: state.world)
       new_state = state.copy
       events = Turn.new(state: new_state, player_id: player_id).play(command_text, latest_world)
-      { events: events, state: new_state }
+      { events: events + victory(new_state, player_id), state: new_state }
     rescue StandardError => e
       Rails.logger.error("ClassicGame::Engine error: #{e.full_message(highlight: false)}")
       text = "Something went wrong: #{e.message}"

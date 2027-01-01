@@ -87,6 +87,10 @@ module ClassicGame
       assert_includes out, "starting room: start"
       assert_includes out, "rooms 2, items 1"
 
+      world("set", @file, "goal", '{"item":"key"}')
+      assert_includes world("show", @file)[1], "goal: item key"
+      assert_equal({ "item" => "key" }, JSON.parse(world("show", @file, "--json")[1])["goal"])
+
       _, out, = world("show", @file, "items.key")
       assert_equal "Key", JSON.parse(out)["name"]
       assert_equal 2, world("show", @file, "items.nothing").first
@@ -114,11 +118,13 @@ module ClassicGame
       world("add", @file, "rooms", "hall")
       world("link", @file, "start", "north", "hall", "--both")
       world("add", @file, "items", "key", "--in", "hall")
+      world("set", @file, "goal", '{"item":"key"}')
 
       status, out, = world("rename", @file, "items", "key", "brass_key")
       assert_equal 0, status
       assert_includes out, "updated rooms.hall.items.0"
       assert_equal ["brass_key"], data.dig("rooms", "hall", "items")
+      assert_equal({ "item" => "brass_key" }, data["goal"])
 
       assert_equal 0, world("rm", @file, "rooms", "hall").first
       assert_equal({}, data.dig("rooms", "start", "exits"))

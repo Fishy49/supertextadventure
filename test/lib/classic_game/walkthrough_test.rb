@@ -20,6 +20,7 @@ module ClassicGame
         result = Walkthrough.run(File.read(file), File.read(script), seed: 1)
         assert result.ok?, result.failures.map { |f| "line #{f.line}: #{f.text} (#{f.detail})" }.join("\n")
         assert_not_equal "dead", result.view["status"], "the walkthrough ends with the player dead"
+        assert result.view["won"], "the walkthrough does not reach the goal"
       end
     end
   end

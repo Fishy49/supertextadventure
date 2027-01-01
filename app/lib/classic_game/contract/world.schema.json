@@ -7,6 +7,7 @@
   "required": ["meta", "rooms"],
   "properties": {
     "meta": { "$ref": "#/$defs/meta" },
+    "goal": { "$ref": "#/$defs/goal" },
     "rooms": { "type": "object", "additionalProperties": { "$ref": "#/$defs/room" } },
     "items": { "type": "object", "additionalProperties": { "$ref": "#/$defs/item" } },
     "npcs": { "type": "object", "additionalProperties": { "$ref": "#/$defs/npc" } },
@@ -30,6 +31,18 @@
         "author": { "type": "string" },
         "editor": { "description": "Builder-only visual metadata (map positions, sizes, glyphs, decor). Never validated further and ignored by the engine." }
       }
+    },
+
+    "goal": {
+      "description": "What wins the game: a flag that is set, a room a player is in, or an item a player carries. Exactly one of the three.",
+      "type": "object",
+      "properties": {
+        "flag": { "$ref": "#/$defs/flag" },
+        "room": { "$ref": "#/$defs/id" },
+        "item": { "$ref": "#/$defs/id" },
+        "text": { "$ref": "#/$defs/text" }
+      },
+      "oneOf": [{ "required": ["flag"] }, { "required": ["room"] }, { "required": ["item"] }]
     },
 
     "exit": {

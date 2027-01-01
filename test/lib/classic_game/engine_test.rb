@@ -46,5 +46,23 @@ module ClassicGame
       assert_equal 10, game.player_state(1)["health"]
       assert_includes execute_engine(game, user, "north")[:response], "Vault"
     end
+
+    test "a player who flees a hostile creature can walk away" do
+      world = build_world(
+        rooms: { "lair" => { "name" => "Lair", "description" => "Dark.", "exits" => { "north" => "field" }, "creatures" => ["ogre"] },
+                 "field" => { "name" => "Field", "description" => "Green.", "exits" => {} } },
+        creatures: { "ogre" => { "name" => "Ogre", "health" => 50, "attack" => 1, "hostile" => true } }
+      )
+      user = FakeUser.new(1)
+      fight = { "active" => true, "creature_id" => "ogre", "creature_health" => 50, "round_number" => 1 }
+      game = build_game(world_data: world, player_state: player_state_in("lair", health: 1000, combat: fight))
+
+      fled = nil
+      fled = execute_engine(game, user, "flee")[:response] until fled&.include?("You flee from combat!")
+      assert_not_includes fled, "attacks you"
+      assert_nil game.player_state(1)["combat"]
+
+      assert_includes execute_engine(game, user, "north")[:response], "Field"
+    end
   end
 end

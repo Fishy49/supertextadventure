@@ -52,8 +52,9 @@ module ClassicGame
                      unknown_command_response(command)
                    end
 
-          # Check for aggressive creatures after the player acts
-          result = check_aggressive_creatures(game, user, command, result)
+          # Check for aggressive creatures after the player acts. Fleeing buys
+          # one free turn, or the same creature would attack again at once.
+          result = check_aggressive_creatures(game, user, command, result) unless command[:verb] == :flee
           process_npc_movement(game, user, result)
         end
 

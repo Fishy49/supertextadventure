@@ -10,11 +10,12 @@ class Message < ApplicationRecord
   scope :oldest, -> { order(id: :asc) }
   scope :for_game, ->(game) { where(game_id: game.id, is_system_message: false).latest }
   before_create :parse_dice_rolls
+  before_create -> { self.pending = true }, if: proc { game.classic? && player_message? }
 
   after_create_commit -> { broadcast_append_to(game, :messages) }, unless: proc { is_system_message? }
   after_update_commit -> { broadcast_replace_to(game, :messages) }, unless: proc { is_system_message? }
   after_create_commit :set_user_active_at, unless: proc { is_system_message? }
-  after_create_commit :enqueue_classic_command, if: proc { game.classic? && player_message? }
+  after_create_commit :enqueue_classic_command, if: :pending?
 
   def event?
     event_type.present?

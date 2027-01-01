@@ -7,29 +7,46 @@ class ClassicCommandJob < ApplicationJob
     # Small delay to ensure user message broadcasts first
     sleep(0.1)
 
-    message = Message.find(message_id)
-    game = message.game
+    # A RESTART may have cleared the message already
+    game = Message.find_by(id: message_id)&.game
+    return unless game
 
-    # Execute the command through the classic game engine
-    user = message.game_user&.user || User.find(game.created_by)
-    result = ClassicGame::Engine.execute(
-      game: game,
-      user: user,
-      command_text: message.content
-    )
-
-    broadcast_dice_roll(game, message, result)
-    sync_classic_sidebar(game, user, message.game_user)
-
-    # Create response message (will auto-broadcast via callback)
-    Message.create!(
-      game: game,
-      content: result[:response]
-      # NOTE: no game_user_id, so it's a "host" message from the game engine
-    )
+    # Jobs can start in any order, so each one plays every waiting line up to
+    # its own, oldest first. The next job then finds nothing left to play.
+    nil while play_next_line(game.reload, message_id)
   end
 
   private
+
+    def play_next_line(game, up_to_id)
+      game.with_lock do
+        message = game.messages.where(pending: true, id: ..up_to_id).oldest.first
+        next unless message
+
+        message.update_columns(pending: false) # rubocop:disable Rails/SkipsModelValidations
+        play(game, message)
+      end
+    end
+
+    def play(game, message)
+      # Execute the command through the classic game engine
+      user = message.game_user&.user || User.find(game.created_by)
+      result = ClassicGame::Engine.execute(
+        game: game,
+        user: user,
+        command_text: message.content
+      )
+
+      broadcast_dice_roll(game, message, result)
+      sync_classic_sidebar(game, user, message.game_user)
+
+      # Create response message (will auto-broadcast via callback)
+      Message.create!(
+        game: game,
+        content: result[:response]
+        # NOTE: no game_user_id, so it's a "host" message from the game engine
+      )
+    end
 
     def broadcast_dice_roll(game, message, result)
       return unless result[:dice_roll]

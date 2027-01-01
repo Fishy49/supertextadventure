@@ -59,6 +59,11 @@ class Game < ApplicationRecord
                                          locals: { game_users: game_users.joined, for_host: false })
   end
 
+  # A restart clears the log, but not the lines still waiting to be played.
+  def clear_log
+    messages.where(pending: false).destroy_all
+  end
+
   # Classic game state methods
   def world_snapshot
     game_state["world_snapshot"] || {}

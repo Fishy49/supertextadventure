@@ -7,8 +7,9 @@ module ClassicGame
         # Row-lock the game so concurrent commands are serialized: handlers
         # read-modify-write the shared game_state blob, and unlocked overlap
         # would silently clobber it. The transaction also makes each command
-        # atomic - a failed command rolls back instead of half-applying.
-        game.with_lock do
+        # atomic - a failed command rolls back instead of half-applying, even
+        # when the caller already holds the lock.
+        game.with_lock(requires_new: true) do
           execute_locked(game: game, user: user, command_text: command_text)
         end
       rescue StandardError => e
@@ -175,8 +176,7 @@ module ClassicGame
           response_text = command_text.strip.downcase
 
           if %w[yes y].include?(response_text)
-            # Delete all messages
-            game.messages.destroy_all
+            game.clear_log
 
             # Reset the game state - re-snapshot the world and clear all player/room states
             game.update!(game_state: {

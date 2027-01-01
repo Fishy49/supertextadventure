@@ -9,11 +9,6 @@ module ClassicGame
 
     attr_accessor :game_state
 
-    class NullMessages
-      def destroy_all
-        nil
-      end
-    end
     WorldRecord = Struct.new(:world_data)
 
     def initialize(world_data:)
@@ -22,7 +17,7 @@ module ClassicGame
     end
 
     # In-memory stand-in for ActiveRecord's row lock: no database, so just yield.
-    def with_lock
+    def with_lock(**)
       yield
     end
 
@@ -31,8 +26,8 @@ module ClassicGame
       WorldRecord.new(@world_data)
     end
 
-    def messages
-      NullMessages.new
+    def clear_log
+      # no-op: there is no message log in memory
     end
 
     def world_snapshot

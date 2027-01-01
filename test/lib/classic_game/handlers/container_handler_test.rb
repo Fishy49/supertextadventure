@@ -50,8 +50,8 @@ module ClassicGame
                    "box" => { "name" => "Box", "is_container" => true, "contents" => ["bag"] } }
         ))
 
-        assert_equal "You take the Box.", play(game, "open bag", "open box", "take box")
-        assert_includes play(game, "look"), "Bag"
+        assert_includes play(game, "open bag", "open box", "look"), "You see: Bag"
+        assert_equal "You take the Box.", play(game, "take box")
       end
 
       test "a container that starts open stays open after a take" do

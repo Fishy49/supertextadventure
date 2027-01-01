@@ -30,10 +30,11 @@ module ClassicGame
         }
       end
 
-      def item(state, id)
-        return state.thing("items", id) unless state.container_open?(id)
+      def item(state, id, around = [])
+        return state.thing("items", id) if around.include?(id) || !state.container_open?(id)
 
-        state.thing("items", id).merge("contents" => state.contents(id).map { |inside| item(state, inside) })
+        inside = state.contents(id).map { |content| item(state, content, [*around, id]) }
+        state.thing("items", id).merge("contents" => inside)
       end
 
       private

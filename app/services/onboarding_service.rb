@@ -58,8 +58,10 @@ class OnboardingService
         starting_hp: 20,
         host_display_name: "The Narrator"
       )
-    rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => e
+    rescue StandardError => e
+      # Without this gift people can still log in and chat
       Rails.logger.error("OnboardingService: Failed to create game: #{e.message}")
+      @user.hosted_games.where(game_state: {}).destroy_all # half made
       nil
     end
 

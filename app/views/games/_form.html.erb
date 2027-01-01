@@ -1,6 +1,5 @@
 <div data-controller="game-form">
   <%= form_with(model: game, data: { "turbo-frame": "_top" }) do |form| %>
-    <%= form.hidden_field :created_by %>
     <% if game.errors.any? %>
       <div style="color: red">
         <h2><%= pluralize(game.errors.count, "error") %> prohibited this game from being saved:</h2>

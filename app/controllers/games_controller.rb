@@ -68,7 +68,7 @@ class GamesController < ApplicationController
   end
 
   def new
-    @game = Game.new(created_by: current_user.id)
+    @game = Game.new
     respond_to do |format|
       format.html
       format.turbo_stream do
@@ -87,7 +87,7 @@ class GamesController < ApplicationController
   end
 
   def create
-    @game = Game.new(game_params)
+    @game = Game.new(game_params.merge(host: current_user))
 
     respond_to do |format|
       if @game.save
@@ -152,7 +152,7 @@ class GamesController < ApplicationController
     end
 
     def game_params
-      params.expect(game: %i[uuid name game_type created_by status opened_at closed_at
+      params.expect(game: %i[uuid name game_type status opened_at closed_at
                              is_friends_only max_players description host_display_name
                              current_context is_current_context_ascii enable_hp starting_hp world_id])
     end

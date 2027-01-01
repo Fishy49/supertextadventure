@@ -190,6 +190,18 @@ class SecurityTest < ActionDispatch::IntegrationTest
     assert_empty theirs.messages
   end
 
+  test "nobody can take over or create a game in someone else's name" do
+    game = chat_game
+    log_in_as users(:player1)
+
+    patch game_url(id: game.uuid), params: { game: { created_by: users(:player1).id } },
+                                   headers: { "Accept" => "text/vnd.turbo-stream.html" }
+    assert_equal users(:owner).id, game.reload.created_by
+
+    post games_url, params: { game: { name: "Forged", game_type: "chat", created_by: users(:owner).id } }
+    assert_equal users(:player1).id, Game.find_by!(name: "Forged").created_by
+  end
+
   # ─── State editor (development only) is for the host ───────────────────────
 
   test "only the host can read or write a game's state" do

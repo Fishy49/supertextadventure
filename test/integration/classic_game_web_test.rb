@@ -44,8 +44,7 @@ class ClassicGameWebTest < ActionDispatch::IntegrationTest
     def create_game(**attributes)
       name = "Game #{SecureRandom.hex(4)}"
       post games_url, params: { game: { name: name, game_type: "classic", status: "open", max_players: 4,
-                                        world_id: worlds(:qa_test_world).id, created_by: users(:player1).id,
-                                        **attributes } }
+                                        world_id: worlds(:qa_test_world).id, **attributes } }
       Game.find_by!(name: name)
     end
 end

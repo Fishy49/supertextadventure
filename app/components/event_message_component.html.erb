@@ -5,12 +5,16 @@
 		</div>
 		<div class="flex flex-wrap justify-center w-full gap-x-3">
 			<% @message.event_data.result_dice.each do |die| %>
-				<pre class="text-xs"><%= render "/ascii/d#{die.last}", value: die.first %></pre>
+				<% if DiceRoll::DRAWN_DICE.include?(die.last) %>
+					<pre class="text-xs"><%= render "/ascii/d#{die.last}", value: die.first %></pre>
+				<% else %>
+					<span>D<%= die.last %>: <%= die.first %></span>
+				<% end %>
 			<% end %>
 		</div>
 		<% unless @message.event_data.modifiers_total.zero? %>
 			<div class="w-full text-center mt-2">
-				WITH MODIFIER: <span class="font-bold"><%= @message.event_data.modifiers_total.positive? ? "+" : "-" %><%= @message.event_data.modifiers_total %></span>
+				WITH MODIFIER: <span class="font-bold"><%= format("%+d", @message.event_data.modifiers_total) %></span>
 			</div>
 		<% end %>
 		<div class="w-full text-center mt-2">

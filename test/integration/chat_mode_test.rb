@@ -33,6 +33,17 @@ class ChatModeTest < ActionDispatch::IntegrationTest
     assert_equal [nil, @seat], @game.messages.oldest.map(&:game_user)
   end
 
+  test "a roll shows up for dice of any size" do
+    log_in_as users(:player1)
+    ["/roll 1d20", "/roll 2d7-3", "/roll 1d100"].each { |text| say @game, text }
+
+    get game_url(id: @game.uuid)
+
+    assert_response :ok
+    assert_equal 3, page_text.scan("Ann rolled some dice").size
+    assert_match(/D7: \d D7: \d WITH MODIFIER: -3/, page_text)
+  end
+
   test "health events saved before the fix still show" do
     @game.messages.create!(game_user_id: 0, event_type: "health_change",
                            event_data: { "previous_health" => 12, "game_user_id" => @seat.id })

@@ -1,11 +1,12 @@
 # frozen_string_literal: true
 
 class DiceRoll
-  VALID_DICE = %w[4 6 8 10 12 20 100].freeze
+  # The sizes app/views/ascii has a drawing for
+  DRAWN_DICE = %w[4 6 8 10 12 20 100].freeze
   attr_accessor :result_dice, :modifiers
 
   def initialize(argument_string)
-    arguments = argument_string.scan(/(\d{1,2}d\d{1,2})|([-+]\d{1,2})/)
+    arguments = argument_string.scan(/\b(\d{1,2}d\d{1,3})\b|([-+]\d{1,2})/)
     dice_strings = arguments.filter_map(&:first)
     modifiers = arguments.filter_map(&:last)
 
@@ -20,7 +21,7 @@ class DiceRoll
       next unless dice_string.include?("d")
 
       count, die = dice_string.split("d")
-      next unless VALID_DICE.include?(die) || count.to_i.zero?
+      next if die.to_i.zero?
 
       rolls << [count, die]
     end

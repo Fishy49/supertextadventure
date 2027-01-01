@@ -3,10 +3,6 @@
 Rails.application.routes.draw do
   root "sessions#new"
 
-  get "setup_tokens/index"
-  get "setup_tokens/create"
-  get "setup_tokens/delete"
-
   get "setup", to: "setup#index", as: :setup
   post "setup/save", to: "setup#save", as: :save_setup
 
@@ -14,7 +10,6 @@ Rails.application.routes.draw do
 
   resources :users
   get "activate/:code", to: "users#activate", as: :user_activation
-  post "users/create-from-activation", to: "users#create_from_activation", as: :users_activation_path
 
   resources :sessions, only: %i[new create destroy]
 
@@ -23,11 +18,6 @@ Rails.application.routes.draw do
   resources :games do
     patch "current-context", to: "games/current_context#update", as: :update_context
     get "current-context/edit", to: "games/current_context#edit", as: :edit_context
-
-    patch "host/online", to: "games/host#online"
-    patch "host/offline", to: "games/host#offline"
-    patch "host/typing", to: "games/host#typing"
-    patch "host/stop-typing", to: "games/host#stop_typing"
 
     member do
       get "debug_state"
@@ -38,16 +28,11 @@ Rails.application.routes.draw do
   get "games/:id/lobby", to: "games#lobby", as: :game_lobby
   patch "games/:id/join", to: "games#join", as: :join_game
 
-  patch "game_users/:id/online", to: "game_users#online"
-  patch "game_users/:id/offline", to: "game_users#offline"
-  patch "game_users/:id/typing", to: "game_users#typing"
-  patch "game_users/:id/stop-typing", to: "game_users#stop_typing"
   patch "game_users/:id", to: "game_users#update", as: :game_user
   patch "game_users/:game_id/mute-or-unmute", to: "game_users#mute_or_unmute_all_players", as: :game_users_mute_or_unmute
 
   get "messages", to: "messages#index", as: :messages
   post "messages", to: "messages#create", as: :create_message
-  get "messages/create"
 
   get "signup", to: "users#new", as: :signup
   get "login", to: "sessions#new", as: :login

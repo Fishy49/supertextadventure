@@ -66,13 +66,7 @@ module ClassicGame
         return [nil, nil] if name_or_id.blank?
 
         present = Array(ids).filter_map { |id| [id, definitions[id]] if definitions&.dig(id) }
-        present.assoc(name_or_id) || present.find { |_, thing| called?(thing, name_or_id) } || [nil, nil]
-      end
-
-      def called?(thing, name)
-        name = name.downcase
-        keywords = Array(thing["keywords"]).map(&:downcase)
-        keywords.any? { |kw| kw.include?(name) || name.include?(kw) } || thing["name"].to_s.downcase.include?(name)
+        present.assoc(name_or_id) || present.find { |_, thing| Naming.called?(thing, name_or_id) } || [nil, nil]
       end
 
       def reachable_items

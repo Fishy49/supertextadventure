@@ -68,7 +68,7 @@ module ClassicGame
           end
 
           # Check if it's a room feature mentioned in description
-          if current_room_def["description"]&.downcase&.include?(target)
+          if (Naming.words(target) - Naming.words(current_room_def["description"])).empty?
             return success("You see nothing special about that.")
           end
 

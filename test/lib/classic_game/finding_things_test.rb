@@ -50,6 +50,36 @@ module ClassicGame
       assert_equal "You take the Brass Key.", play(@game, "take key")
     end
 
+    test "names match by whole words" do
+      assert_equal "You don't see that here.", play(@game, "take monkey")
+      assert_equal "You don't see that here.", play(@game, "take e")
+      assert_equal "You don't see that here.", play(@game, "take ras")
+      assert_equal "You don't see that here.", play(@game, "examine al")
+      assert_equal "You see nothing special about that.", play(@game, "examine tall")
+      assert_equal "You take the Brass Key.", play(@game, "TAKE THE SHINY BRASS KEY")
+    end
+
+    test "a name with a small word in it can be typed in full" do
+      bag = { "name" => "Bag of Holding" }
+      game = build_game(world_data: build_world(rooms: { "den" => { "name" => "Den", "description" => "Dark.", "items" => ["bag"] } },
+                                                items: { "bag" => bag }))
+
+      assert_equal "You take the Bag of Holding.", play(game, "take the bag of holding")
+    end
+
+    test "a creature that attacks when spoken to only minds its own name" do
+      troll = { "name" => "Troll", "keywords" => ["troll"], "health" => 9, "attack" => 1, "hostile" => true,
+                "attack_condition" => { "on_talk" => true } }
+      ann = { "name" => "Ann", "dialogue" => { "greeting" => "Hello." } }
+      world = build_world(rooms: { "bridge" => { "name" => "Bridge", "description" => "Old.", "creatures" => ["troll"], "npcs" => ["ann"] } },
+                          creatures: { "troll" => troll }, npcs: { "ann" => ann })
+
+      assert_not_includes play(build_game(world_data: world), "talk to roll"), "attacks you"
+      assert_not_includes play(build_game(world_data: world), "talk to ann"), "attacks you"
+      assert_includes play(build_game(world_data: world), "talk to troll"), "attacks you"
+      assert_includes play(build_game(world_data: world), "ask troll about gold"), "attacks you"
+    end
+
     test "using, giving or dropping one of two equal items keeps the other" do
       world = build_world(
         rooms: { "barn" => { "name" => "Barn", "description" => "Hay.", "exits" => {}, "items" => %w[apple apple basket], "npcs" => ["cook"] } },

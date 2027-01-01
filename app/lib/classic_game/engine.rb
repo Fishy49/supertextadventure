@@ -130,14 +130,9 @@ module ClassicGame
         end
 
         def talk_targets_creature?(command, creature_id, creature_def)
-          target = command[:modifier].presence || command[:target]
-          return false if target.blank?
-
-          target_lower = target.downcase
-          return true if creature_id.downcase.include?(target_lower) || target_lower.include?(creature_id.downcase)
-
-          keywords = creature_def["keywords"] || []
-          keywords.any? { |kw| kw.downcase.include?(target_lower) || target_lower.include?(kw.downcase) }
+          # "talk to X" puts X in the modifier, "ask X about Y" in the target
+          typed = command[:target].presence || command[:modifier]
+          typed == creature_id || Naming.called?(creature_def, typed)
         end
 
         def get_handler(verb, game:, user_id:)

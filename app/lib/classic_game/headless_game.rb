@@ -136,7 +136,7 @@ module ClassicGame
           "inventory" => [],
           "health" => 10,
           "max_health" => 10,
-          "visited_rooms" => [],
+          "visited_rooms" => [starting_room],
           "flags" => {}
         }
         @game_state["player_states"][user_id.to_s] = state
@@ -149,8 +149,8 @@ module ClassicGame
 
         state = {
           "items" => (room_def["items"] || []).dup,
-          "npcs" => (room_def["npcs"] || []).dup,
-          "creatures" => (room_def["creatures"] || []).dup,
+          "npcs" => NpcMovementProcessor.starting_in(world_snapshot, room_id, "npcs"),
+          "creatures" => NpcMovementProcessor.starting_in(world_snapshot, room_id, "creatures"),
           "modified" => false
         }
         @game_state["room_states"][room_id.to_s] = state

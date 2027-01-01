@@ -33,7 +33,20 @@ module ClassicGame
         messages
       end
 
+      # Who is in a room when the game begins: those placed there, and patrols
+      # that are placed nowhere and have their first stop there.
+      def starting_in(world, room_id, entity_type)
+        patrols = (world[entity_type] || {}).select do |id, entity|
+          entity.dig("movement", "schedule", 0, "room") == room_id.to_s && !placed?(world, id, entity_type)
+        end
+        (world.dig("rooms", room_id.to_s, entity_type) || []) + patrols.keys
+      end
+
       private
+
+        def placed?(world, entity_id, entity_type)
+          (world["rooms"] || {}).each_value.any? { |room| room[entity_type]&.include?(entity_id) }
+        end
 
         def collect_movable_entities(world)
           entities = []
@@ -99,17 +112,20 @@ module ClassicGame
           game.update_npc_movement_state(entity_id, state)
 
           destination = movement["destination"]
-          return [] unless current_room && current_room != destination
+          return [] if current_room == destination
+          return [] if current_room.nil? && placed?(world, entity_id, entity_type) # it was killed
 
           move_entity(game, entity_id, entity_type, current_room, destination)
           build_messages(entity_def, current_room, destination, player_room)
         end
 
         def move_entity(game, entity_id, entity_type, from_room, to_room)
-          old_state = game.room_state(from_room).dup
-          old_state[entity_type] = (old_state[entity_type] || []).dup
-          old_state[entity_type].delete(entity_id)
-          game.update_room_state(from_room, old_state)
+          if from_room
+            old_state = game.room_state(from_room).dup
+            old_state[entity_type] = (old_state[entity_type] || []).dup
+            old_state[entity_type].delete(entity_id)
+            game.update_room_state(from_room, old_state)
+          end
 
           new_state = game.room_state(to_room).dup
           new_state[entity_type] = (new_state[entity_type] || []).dup

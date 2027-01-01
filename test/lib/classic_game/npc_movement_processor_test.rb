@@ -54,6 +54,36 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
     assert_match(/The Guard arrives/, replies[2])
   end
 
+  test "a patrol placed in no room starts at its first stop, and stays dead once killed" do
+    patrol = { "type" => "patrol", "schedule" => [{ "room" => "hall", "duration" => 1 }, { "room" => "yard", "duration" => 1 }] }
+    world = build_world(
+      rooms: { "hall" => { "name" => "Hall", "description" => "Long.", "exits" => {} },
+               "yard" => { "name" => "Yard", "description" => "Open.", "exits" => {} } },
+      npcs: { "cook" => { "name" => "Cook", "movement" => patrol } },
+      creatures: { "rat" => { "name" => "Rat", "health" => 1, "attack" => 1, "movement" => patrol } }
+    )
+    game = build_game(world_data: world)
+
+    assert_match(/Present: Cook\n\nCreatures: Rat/, ClassicGame::StartingRoom.describe(game))
+    play game, "attack rat", "attack"
+    replies = Array.new(6) { play(game, "look") }
+    assert_match(/The Cook leaves/, replies.join)
+    assert_match(/The Cook arrives/, replies.join)
+    assert_no_match(/Rat/, replies.join)
+  end
+
+  test "a triggered character placed in no room arrives when the flag is set" do
+    arrival = { "type" => "triggered", "trigger_flag" => "bell", "destination" => "hall" }
+    world = build_world(rooms: { "hall" => { "name" => "Hall", "description" => "Long.", "exits" => {} } },
+                        npcs: { "cook" => { "name" => "Cook", "movement" => arrival } })
+    game = build_game(world_data: world)
+
+    assert_no_match(/Cook/, play(game, "look"))
+    game.set_flag("bell", true)
+    assert_match(/The Cook arrives/, play(game, "look"))
+    assert_match(/Present: Cook/, play(game, "look"))
+  end
+
   test "patrol NPC cycles back to first room" do
     world = build_world(
       starting_room: "room_a",

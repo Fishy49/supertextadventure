@@ -166,7 +166,7 @@ class Game < ApplicationRecord
         "inventory" => [],
         "health" => starting_hp || 10,
         "max_health" => starting_hp || 10,
-        "visited_rooms" => [],
+        "visited_rooms" => [starting_room],
         "flags" => {}
       }
     end
@@ -177,8 +177,8 @@ class Game < ApplicationRecord
 
       {
         "items" => room_def["items"] || [],
-        "npcs" => room_def["npcs"] || [],
-        "creatures" => room_def["creatures"] || [],
+        "npcs" => ClassicGame::NpcMovementProcessor.starting_in(world_snapshot, room_id, "npcs"),
+        "creatures" => ClassicGame::NpcMovementProcessor.starting_in(world_snapshot, room_id, "creatures"),
         "modified" => false
       }
     end

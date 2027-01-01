@@ -20,6 +20,13 @@ module ClassicGame
       assert_includes StartingRoom.describe(@game), "Exits: UP\n"
     end
 
+    test "the first room's welcome shows at the start, not on the way back" do
+      @game.world_snapshot["rooms"]["cellar"]["on_enter"] = { "type" => "message", "text" => "You wake up cold." }
+
+      assert_includes StartingRoom.describe(@game), "Damp.\n\nYou wake up cold.\n\nYou see: Rope"
+      assert_not_includes play(@game, "up", "down"), "You wake up cold."
+    end
+
     test "a restart shows the same opening text" do
       play @game, "take rope", "up", "restart"
 

@@ -33,10 +33,9 @@ class ClassicCommandJobTest < ActiveSupport::TestCase
   end
 
   test "a command that fails changes nothing, gets an answer and does not hold up the next line" do
-    @game.game_state["world_snapshot"]["items"]["rusty_key"]["name"] = nil
-    @game.game_state["world_snapshot"]["items"]["rusty_key"]["keywords"] = 7
+    @game.game_state["world_snapshot"]["items"]["rusty_key"] = "not an item"
     @game.save!
-    lines = type("take rusty", "south")
+    lines = type("take rusty_key", "south")
 
     lines.each { |line| ClassicCommandJob.perform_now(line.id) }
 

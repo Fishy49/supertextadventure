@@ -14,6 +14,7 @@ module ClassicGame
 
       room_state = game.room_state(starting_room_id)
       lines = ["=== #{room_def['name']} ===", "", room_def["description"]]
+      lines.push("", room_def.dig("on_enter", "text")) if room_def.dig("on_enter", "type") == "message"
       lines.concat(listing("You see", room_state["items"], world["items"]))
       lines.concat(listing("Present", room_state["npcs"], world["npcs"]))
       lines.concat(listing("Creatures", room_state["creatures"], world["creatures"]))

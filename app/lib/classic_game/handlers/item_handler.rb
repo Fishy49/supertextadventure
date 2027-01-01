@@ -55,7 +55,7 @@ module ClassicGame
           # First check if using item on an exit (by direction or keyword)
           if modifier
             exit_direction = find_exit(modifier)
-            if exit_direction && !unlocks?(item_def["on_use"], exit_here(exit_direction))
+            if exit_direction && !unlocks?(item_def["on_use"], exits[exit_direction])
               return handle_use_on_exit(item_id, item_def, exit_direction)
             end
           end
@@ -64,7 +64,7 @@ module ClassicGame
           return handle_dice_roll_trigger(item_id, item_def) if item_def["dice_roll"]
 
           # Check if item reveals an exit
-          return handle_reveal_exit(item_id, item_def, item_def["reveals_exit"]) if item_def["reveals_exit"]
+          return handle_reveal_exit(item_def["reveals_exit"]) if item_def["reveals_exit"]
 
           # Check if it has a use action
           use_action = item_def["on_use"]
@@ -106,9 +106,7 @@ module ClassicGame
         # The target must be here and be what the flag unlocks. A flag that
         # unlocks no exit or container may be used on anything that is here.
         def unlock_target?(use_action, name)
-          direction = find_exit(name)
-          target = exit_here(direction) if direction
-          target ||= (find_item(name) || find_npc(name) || find_creature(name))&.last
+          target = exits[find_exit(name)] || (find_item(name) || find_npc(name) || find_creature(name))&.last
           return false unless target
 
           unlocks?(use_action, target) || all_locks.none? { |lock| unlocks?(use_action, lock) }
@@ -116,16 +114,11 @@ module ClassicGame
 
         def unlocks?(use_action, lock)
           flag = use_action && use_action["type"] == "unlock" && use_action["sets_flag"]
-          flag.present? && lock.is_a?(Hash) && [lock["requires_flag"], lock["unlock_flag"]].include?(flag)
+          flag.present? && [lock["requires_flag"], lock["unlock_flag"]].include?(flag)
         end
 
         def all_locks
-          exits = world["rooms"].values.flat_map { |room| (room["exits"] || {}).values }
-          exits + (world["items"] || {}).values
-        end
-
-        def exit_here(direction)
-          room.dig("exits", direction.to_s)
+          world["rooms"].keys.flat_map { |id| state.exits(id).values } + (world["items"] || {}).values
         end
 
         def handle_heal(item_id, item_def, use_action)
@@ -157,50 +150,23 @@ module ClassicGame
           success("#{attempt_message}\nType ROLL to roll the dice.")
         end
 
-        def handle_reveal_exit(_item_id, _item_def, reveal_data)
-          direction = reveal_data["direction"]
-          message = reveal_data["message"] || "You notice something new!"
+        def handle_reveal_exit(reveal)
+          return success(reveal["message"] || "You notice something new!") if reveal_exit(reveal["direction"])
 
-          # Check if exit exists in current room
-          exit_data = room.dig("exits", direction.to_s) || room.dig("exits", direction.to_sym)
-          return failure("Nothing happens.") unless exit_data
-
-          # Check if already revealed
-          return failure("You've already discovered that.") if state.exit_revealed?(room_id, direction)
-
-          # Reveal the exit
-          state.reveal_exit(room_id, direction)
-
-          success(message)
+          failure(exits.key?(reveal["direction"]) ? "You've already discovered that." : "Nothing happens.")
         end
 
+        # Without permanently_unlock the exit opens for one passage
         def handle_use_on_exit(item_id, item_def, direction)
-          # Get the exit data
-          exit_data = room.dig("exits", direction.to_s) || room.dig("exits", direction.to_sym)
-
-          return failure("You can't go that way.") unless exit_data
-          return failure("That won't do anything.") if exit_data.is_a?(String)
-
-          # Check if this exit accepts this item
-          use_item = exit_data["use_item"]
-          return failure("You can't use that there.") unless use_item == item_id
-
-          # Check if already unlocked
+          exit = exits[direction]
+          return failure("You can't use that there.") unless exit["use_item"] == item_id
           return failure("That won't do anything.") if state.exit_unlocked?(room_id, direction)
 
-          # Unlock the exit
-          on_unlock_msg = exit_data["on_unlock"] || "You use the #{item_def['name']}."
+          state.unlock_exit(room_id, direction, once: !exit["permanently_unlock"])
+          use_up(item_id) if exit["consume_item"]
+          state.set_flag(exit["sets_flag"], true) if exit["sets_flag"]
 
-          # Without permanently_unlock the exit opens for one passage
-          state.unlock_exit(room_id, direction, once: !exit_data["permanently_unlock"])
-
-          # Consume item if specified
-          use_up(item_id) if exit_data["consume_item"]
-
-          # Set flag if specified
-          state.set_flag(exit_data["sets_flag"], true) if exit_data["sets_flag"]
-
-          success(on_unlock_msg)
+          success(exit["on_unlock"] || "You use the #{item_def['name']}.")
         end
     end
   end

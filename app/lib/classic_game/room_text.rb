@@ -12,7 +12,7 @@ module ClassicGame
     def describe(state, room_id, welcome: false)
       room = state.world.dig("rooms", room_id)
       here = state.room_state(room_id)
-      exits = visible_exits(state, room_id)
+      exits = state.exits(room_id).select { |direction, _| state.exit_visible?(room_id, direction) }
 
       [
         "=== #{room['name']} ===",
@@ -26,14 +26,9 @@ module ClassicGame
       ].compact_blank.join("\n\n")
     end
 
-    def visible_exits(state, room_id)
-      exits = state.world.dig("rooms", room_id, "exits") || {}
-      exits.reject { |way, exit| exit.is_a?(Hash) && exit["hidden"] && !state.exit_revealed?(room_id, way) }
-    end
-
     def exit_notes(state, room_id, exits)
-      exits.select { |_, exit| exit.is_a?(Hash) }.flat_map do |way, exit|
-        [(exit["reveal_msg"] if exit["hidden"]), (exit["unlocked_msg"] if state.exit_unlocked?(room_id, way))]
+      exits.flat_map do |direction, exit|
+        [(exit["reveal_msg"] if exit["hidden"]), (exit["unlocked_msg"] if state.exit_unlocked?(room_id, direction))]
       end.compact_blank.join("\n")
     end
 

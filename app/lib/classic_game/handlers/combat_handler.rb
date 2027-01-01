@@ -292,21 +292,12 @@ module ClassicGame
           new_player_state["combat"] = nil
           update_player_state(new_player_state)
 
-          # Set defeat flag if specified
-          if creature_def["sets_flag_on_defeat"]
-            flag_name = creature_def["sets_flag_on_defeat"]
-            state.set_flag(flag_name, true)
-
-            # Auto-reveal any hidden exits now unlocked by this flag
-            room_id = player_state["current_room"]
-            room_def = world.dig("rooms", room_id)
-            (room_def["exits"] || {}).each do |direction, exit_data|
-              next unless exit_data.is_a?(Hash) && exit_data["hidden"]
-              next if state.exit_revealed?(room_id, direction.to_s)
-              next unless exit_data["requires_flag"] == flag_name
-
-              state.reveal_exit(room_id, direction.to_s)
-              lines << "" << (exit_data["reveal_msg"] || "A new passage has been revealed to the #{direction}.")
+          flag = creature_def["sets_flag_on_defeat"]
+          if flag
+            opens = exits.select { |way, exit| exit["requires_flag"] == flag && !state.exit_visible?(room_id, way) }
+            state.set_flag(flag, true)
+            opens.each do |way, exit|
+              lines << "" << (exit["reveal_msg"] || "A new passage has been revealed to the #{way}.")
             end
           end
 

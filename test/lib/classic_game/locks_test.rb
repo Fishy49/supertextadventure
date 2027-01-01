@@ -74,6 +74,18 @@ module ClassicGame
       assert_equal "Zap.", play(game, "use rod on rug")
     end
 
+    test "a hidden exit shows as soon as its flag is set, whatever sets it" do
+      hidden = { "to" => "vault", "hidden" => true, "requires_flag" => "told", "reveal_msg" => "A crack in the wall." }
+      game = game_with_exit(hidden)
+
+      assert_not_includes play(game, "look"), "Exits"
+      assert_equal "You can't go that way.", play(game, "north")
+
+      game.set_flag("told", true)
+      assert_includes play(game, "look"), "A crack in the wall.\n\nExits: NORTH"
+      assert_includes play(game, "north"), "Vault"
+    end
+
     private
 
       def game_with_exit(exit_def, inventory: [])

@@ -32,11 +32,21 @@ module ClassicGame
         state.room_state(room_id)
       end
 
+      def exits
+        state.exits(room_id)
+      end
+
       def find_exit(typed)
-        exits = room["exits"] || {}
-        way = Naming.find(exits.transform_values { |exit| exit.is_a?(Hash) ? exit : {} }, typed) ||
-              CommandParser.direction(typed).to_s
-        way if exits.key?(way)
+        direction = Naming.find(exits, typed) || CommandParser.direction(typed).to_s
+        direction if exits.key?(direction)
+      end
+
+      # Gives the exit if there is one and nobody knew of it yet
+      def reveal_exit(direction)
+        return if exits[direction].nil? || state.exit_revealed?(room_id, direction)
+
+        state.reveal_exit(room_id, direction)
+        exits[direction]
       end
 
       # All of these give the id and the definition, or nil

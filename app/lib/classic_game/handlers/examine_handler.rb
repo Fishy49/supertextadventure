@@ -5,115 +5,57 @@ module ClassicGame
     class ExamineHandler < BaseHandler
       def handle(command)
         case command[:verb]
-        when :look
-          handle_look(command[:target])
-        when :examine
-          handle_examine(command[:target])
-        when :inventory
-          handle_inventory
-        else
-          failure("I don't understand that command.")
+        when :look then command[:target] ? examine(command[:target]) : success(RoomText.describe(state, room_id))
+        when :examine then command[:target] ? examine(command[:target]) : failure("Examine what?")
+        when :inventory then success("Thine inventory is innith thine sidebar!")
         end
       end
 
       private
 
-        def handle_look(target)
-          if target.blank?
-            success(RoomText.describe(state, room_id))
+        def examine(target)
+          if (id, item = find_item(target))
+            success(item_text(id, item))
+          elsif (_, npc = find_npc(target))
+            success(npc["description"] || "You see #{npc['name']}.")
+          elsif (id, creature = find_creature(target))
+            success(creature_text(id, creature))
+          elsif (Naming.words(target) - Naming.words(room["description"])).empty?
+            success("You see nothing special about that.")
           else
-            # Look at specific thing
-            handle_examine(target)
+            failure("You don't see that here.")
           end
         end
 
-        def handle_examine(target)
-          return failure("Examine what?") unless target
+        def item_text(id, item)
+          description = item["description"] || "You see nothing special about the #{item['name']}."
 
-          # Try to find in room items or open containers
-          item_id, item_def = find_item(target)
-          if item_def
-            # Check if examining reveals an exit
-            if item_def["on_examine"]&.dig("reveals_exit")
-              description = item_def["description"] || "You see nothing special about the #{item_def['name']}."
-              return handle_examine_reveals_exit(item_def, description)
-            end
+          if (direction = item.dig("on_examine", "reveals_exit"))
+            exit = reveal_exit(direction)
+            return description unless exit
 
-            # Check if it's a container
-            return handle_examine_container(item_id, item_def) if item_def["is_container"]
-
-            # Regular item examination
-            description = item_def["description"] || "You see nothing special about the #{item_def['name']}."
-            return success(description)
+            return [item.dig("on_examine", "text") || description, exit["reveal_msg"]].compact.join("\n\n")
           end
 
-          # Try to find NPC
-          _npc_id, npc_def = find_npc(target)
-          return success(npc_def["description"] || "You see #{npc_def['name']}.") if npc_def
-
-          # Try to find creature
-          creature_id, creature_def = find_creature(target)
-          if creature_def
-            description = creature_def["description"] || "You see #{creature_def['name']}."
-
-            # Show health if in combat with this creature
-            if player.dig("combat", "creature_id") == creature_id
-              combat = player["combat"]
-              health_pct = (combat["creature_health"].to_f / combat["creature_max_health"] * 100).round
-              description += "\n\nThe creature appears to be at #{health_pct}% health."
-            end
-
-            return success(description)
-          end
-
-          # Check if it's a room feature mentioned in description
-          if (Naming.words(target) - Naming.words(room["description"])).empty?
-            return success("You see nothing special about that.")
-          end
-
-          failure("You don't see that here.")
+          item["is_container"] ? container_text(id, item) : description
         end
 
-        def handle_examine_reveals_exit(item_def, base_description)
-          on_examine = item_def["on_examine"]
-          direction = on_examine["reveals_exit"]
-          reveal_text = on_examine["text"] || base_description
+        def container_text(id, item)
+          open = state.container_open?(id)
+          description = item[open ? "open_description" : "closed_description"] || item["description"] ||
+                        "The #{item['name']} is #{open ? 'open' : 'closed'}."
+          return description unless open
 
-          # Check if exit exists in current room
-          exit_data = room.dig("exits", direction.to_s) || room.dig("exits", direction.to_sym)
-
-          # If exit doesn't exist, just show the description
-          return success(base_description) unless exit_data
-
-          # Check if already revealed
-          return success(base_description) if state.exit_revealed?(room_id, direction)
-
-          # Reveal the exit
-          state.reveal_exit(room_id, direction)
-
-          # Build response with reveal message
-          lines = [reveal_text]
-
-          if exit_data.is_a?(Hash) && exit_data["reveal_msg"]
-            lines << ""
-            lines << exit_data["reveal_msg"]
-          end
-
-          success(lines.join("\n"))
+          "#{description}\n\n#{inside(id) || item['empty_message'] || "It's empty."}"
         end
 
-        def handle_examine_container(container_id, container_def)
-          open = state.container_open?(container_id)
-          description = container_def[open ? "open_description" : "closed_description"] ||
-                        container_def["description"] ||
-                        "The #{container_def['name']} is #{open ? 'open' : 'closed'}."
-          return success(description) unless open
+        def creature_text(id, creature)
+          description = creature["description"] || "You see #{creature['name']}."
+          combat = player["combat"]
+          return description unless combat && combat["creature_id"] == id
 
-          success("#{description}\n\n#{inside(container_id) || container_def['empty_message'] || "It's empty."}")
-        end
-
-        def handle_inventory
-          success("Thine inventory is innith thine sidebar!")
+          health = (combat["creature_health"].to_f / combat["creature_max_health"] * 100).round
+          "#{description}\n\nThe creature appears to be at #{health}% health."
         end
     end
   end

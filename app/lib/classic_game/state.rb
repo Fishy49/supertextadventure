@@ -82,8 +82,29 @@ module ClassicGame
       data["global_flags"][flag_name.to_s] = value
     end
 
+    # A plain exit is only a room id; here every exit looks the same
+    def exits(room_id)
+      (world.dig("rooms", room_id, "exits") || {}).transform_values do |exit|
+        exit.is_a?(Hash) ? exit : { "to" => exit }
+      end
+    end
+
+    def exit_visible?(room_id, direction)
+      !exits(room_id).dig(direction, "hidden") || exit_revealed?(room_id, direction)
+    end
+
+    # Something pointed the exit out, or the flag it was waiting for is set
+    def exit_revealed?(room_id, direction)
+      exit = exits(room_id)[direction]
+      data["revealed_exits"].key?("#{room_id}_#{direction}") || (exit["hidden"] && get_flag(exit["requires_flag"]))
+    end
+
+    def reveal_exit(room_id, direction)
+      data["revealed_exits"]["#{room_id}_#{direction}"] = true
+    end
+
     def exit_unlocked?(room_id, direction)
-      data["unlocked_exits"]["#{room_id}_#{direction}"] || false
+      data["unlocked_exits"].key?("#{room_id}_#{direction}")
     end
 
     def unlock_exit(room_id, direction, once: false)
@@ -93,14 +114,6 @@ module ClassicGame
     # An exit unlocked for one passage locks again behind the player
     def relock_exit(room_id, direction)
       data["unlocked_exits"].delete_if { |key, value| key == "#{room_id}_#{direction}" && value == "once" }
-    end
-
-    def exit_revealed?(room_id, direction)
-      data["revealed_exits"]["#{room_id}_#{direction}"] || false
-    end
-
-    def reveal_exit(room_id, direction)
-      data["revealed_exits"]["#{room_id}_#{direction}"] = true
     end
 
     # Containers start closed unless the world says starts_closed: false

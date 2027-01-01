@@ -29,17 +29,19 @@ module ClassicGame
           # Check if we're waiting for restart confirmation
           return handle_restart_confirmation(game, command_text) if game.game_state["pending_restart"]
 
-          # Check if a dice roll is pending - route all input to RollHandler
+          command = CommandParser.parse(command_text)
           ps = game.player_state(user.id)
-          if ps["pending_roll"]
-            result = ClassicGame::Handlers::RollHandler.new(game: game, user_id: user.id).handle(
-              ClassicGame::CommandParser.parse(command_text)
-            )
-            return process_npc_movement(game, user, result)
+
+          # A dead player can only restart (pending_restart on the player means dead)
+          if ps["pending_restart"] && command[:verb] != :restart
+            return error_response("You are dead. Type RESTART to try again.")
           end
 
-          # Parse the command
-          command = CommandParser.parse(command_text)
+          # Check if a dice roll is pending - route all input to RollHandler
+          if ps["pending_roll"] && !ps["pending_restart"]
+            result = ClassicGame::Handlers::RollHandler.new(game: game, user_id: user.id).handle(command)
+            return process_npc_movement(game, user, result)
+          end
 
           # Route to appropriate handler
           handler = get_handler(command[:verb], game: game, user_id: user.id)

@@ -32,6 +32,7 @@ class FullGameSystemTest < ActiveSupport::TestCase
       phase_final_room(game, user)
       phase_npc_movement(game, user)
       phase_verification(game, user)
+      phase_death_and_restart(game, user)
     end
   end
 
@@ -64,6 +65,7 @@ class FullGameSystemTest < ActiveSupport::TestCase
           "exits" => {
             "east" => "storeroom",
             "south" => "cave",
+            "down" => "lair",
             "north" => { "to" => "tower", "requires_flag" => "tower_unlocked",
                          "locked_msg" => "The tower door is sealed." }
           }
@@ -83,6 +85,12 @@ class FullGameSystemTest < ActiveSupport::TestCase
             "west" => { "to" => "alcove", "hidden" => true, "requires_flag" => "troll_slain",
                         "reveal_msg" => "A passage to the west is now visible!" }
           }
+        },
+        "lair" => {
+          "name" => "Dragon's Lair",
+          "description" => "Bones crunch underfoot.",
+          "creatures" => ["dragon"],
+          "exits" => { "up" => "entrance" }
         },
         "tower" => {
           "name" => "Wizard's Tower",
@@ -245,7 +253,8 @@ class FullGameSystemTest < ActiveSupport::TestCase
           "on_defeat_msg" => "The troll collapses with a thunderous crash!",
           "aggro_text" => "The troll snarls and charges at you!",
           "talk_text" => "The troll growls menacingly."
-        }
+        },
+        "dragon" => { "name" => "Dragon", "keywords" => ["dragon"], "hostile" => true, "health" => 500, "attack" => 100 }
       }
     end
 
@@ -505,5 +514,22 @@ class FullGameSystemTest < ActiveSupport::TestCase
 
       assert_not_includes game.room_state("cave")["creatures"] || [], "troll"
       assert game.exit_revealed?("cave", "west"), "west exit from cave should be permanently revealed"
+    end
+
+    # Phase 11: the dragon kills; the dead can only restart, which resets the world
+    def phase_death_and_restart(game, user)
+      r = ex(game, user, "go down")
+      r = ex(game, user, "attack") unless r[:response].include?("GAME OVER")
+      assert_includes r[:response], "GAME OVER", "PHASE 11: the dragon kills in one hit"
+
+      r = ex(game, user, "go up")
+      assert_equal "You are dead. Type RESTART to try again.", r[:response]
+
+      ex(game, user, "restart")
+      r = ex(game, user, "yes")
+      assert_includes r[:response], "Entrance Hall"
+      assert_equal 10, game.player_state(USER_ID)["health"]
+      assert_empty game.player_state(USER_ID)["inventory"]
+      assert_includes game.room_state("cave")["creatures"], "troll"
     end
 end

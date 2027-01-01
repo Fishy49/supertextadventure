@@ -22,9 +22,29 @@ module ClassicGame
       assert game.player_state(1)["pending_restart"]
 
       second = execute_engine(game, user, "look")
-      assert_not_includes second[:response], "attacks you"
-      assert_not_includes second[:response], "GAME OVER"
-      assert_includes second[:response], "=== Lair ==="
+      assert_equal "You are dead. Type RESTART to try again.", second[:response]
+    end
+
+    test "a dead player cannot act until they restart" do
+      world = build_world(
+        rooms: { "den" => { "name" => "Den", "description" => "Dark.", "exits" => { "north" => "vault" }, "items" => ["gem"] },
+                 "vault" => { "name" => "Vault", "description" => "Shiny.", "exits" => {} } },
+        items: { "gem" => { "name" => "Gem" },
+                 "potion" => { "name" => "Potion", "on_use" => { "type" => "heal", "amount" => 10 } } }
+      )
+      dead = player_state_in("den", inventory: ["potion"], health: 0).merge("pending_restart" => true)
+      game = build_game(world_data: world, player_state: dead)
+      user = FakeUser.new(1)
+
+      ["north", "take gem", "use potion", "help", "xyzzy"].each do |command|
+        assert_equal "You are dead. Type RESTART to try again.", execute_engine(game, user, command)[:response]
+      end
+      assert_equal dead, game.player_state(1)
+
+      execute_engine(game, user, "restart")
+      execute_engine(game, user, "yes")
+      assert_equal 10, game.player_state(1)["health"]
+      assert_includes execute_engine(game, user, "north")[:response], "Vault"
     end
   end
 end

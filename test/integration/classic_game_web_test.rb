@@ -39,7 +39,41 @@ class ClassicGameWebTest < ActionDispatch::IntegrationTest
     assert_equal ["rusty_key"], game.reload.player_state(users(:player1).id)["inventory"]
   end
 
+  test "the engine's answer is only shown to the player who typed the command" do
+    game = create_game
+    game.game_users.create!(user: users(:player2), character_name: "Bob")
+
+    shared = capture_turbo_stream_broadcasts([game, :messages]) { say game, "take rusty key" }
+    assert_equal(["Player1 The User /> take rusty key"], shared.map { |b| b.text.squish })
+    mine = capture_turbo_stream_broadcasts([game, :messages, users(:player1).id]) { say game, "take rusty key" }
+    assert_equal(["You don't see that here."], mine.map { |b| b.text.squish })
+
+    assert_includes messages_shown(game), "You take the Rusty Key."
+    log_in_as users(:player2)
+    assert_includes messages_shown(game), "Player1 The User /> take rusty key"
+    assert_not_includes messages_shown(game), "You take the Rusty Key."
+  end
+
+  test "everyone is told when the game restarts" do
+    game = create_game
+    game.game_users.create!(user: users(:player2), character_name: "Bob")
+
+    say game, "restart"
+    say game, "yes"
+
+    log_in_as users(:player2)
+    assert_includes messages_shown(game), "GAME RESTARTED"
+  end
+
   private
+
+    # What a player reads on the game page and behind "Load More Messages".
+    def messages_shown(game)
+      get game_url(id: game.uuid)
+      page = response.parsed_body.css("#message-content-wrapper").text
+      get messages_url(game_id: game.uuid), headers: { "Accept" => "text/vnd.turbo-stream.html, text/html" }
+      (page + response.body).squish
+    end
 
     def create_game(**attributes)
       name = "Game #{SecureRandom.hex(4)}"

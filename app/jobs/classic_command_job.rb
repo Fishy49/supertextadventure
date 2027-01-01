@@ -40,12 +40,10 @@ class ClassicCommandJob < ApplicationJob
       broadcast_dice_roll(game, message, result)
       sync_classic_sidebar(game, user, message.game_user)
 
-      # Create response message (will auto-broadcast via callback)
-      Message.create!(
-        game: game,
-        content: result[:response]
-        # NOTE: no game_user_id, so it's a "host" message from the game engine
-      )
+      # The answer is for the player who typed the command; a restart is for everyone.
+      # No game_user_id, so it reads as the narrator.
+      everyone = result.dig(:state_changes, :full_reset)
+      Message.create!(game: game, content: result[:response], visible_to_user_ids: everyone ? nil : [user.id])
     end
 
     def broadcast_dice_roll(game, message, result)

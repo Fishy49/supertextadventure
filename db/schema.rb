@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2027_01_01_000002) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_000003) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -69,6 +69,7 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_000002) do
     t.string "sender_name"
     t.datetime "updated_at", null: false
     t.boolean "pending", default: false, null: false
+    t.bigint "visible_to_user_ids", array: true
     t.index ["game_id"], name: "index_messages_on_game_id"
     t.index ["game_user_id"], name: "index_messages_on_game_user_id"
   end

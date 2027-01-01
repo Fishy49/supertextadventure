@@ -93,19 +93,6 @@ class GamesController < ApplicationController
     end
   end
 
-  def debug_state
-    return head :forbidden unless Rails.env.local?
-
-    render json: { state: @game.game_state }
-  end
-
-  def update_debug_state
-    return head :forbidden unless Rails.env.local?
-
-    @game.update!(game_state: params.expect(state: {}))
-    render json: { success: true }
-  end
-
   private
 
     def set_game
@@ -121,7 +108,6 @@ class GamesController < ApplicationController
     def handle_access_denied(exception)
       respond_to do |format|
         format.html { redirect_to root_path, alert: exception.message }
-        format.json { head :forbidden }
         format.turbo_stream do
           render turbo_stream: turbo_stream.append("flash",
                                                    partial: "shared/turbo_flash",

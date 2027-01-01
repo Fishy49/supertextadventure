@@ -16,11 +16,6 @@ Rails.application.routes.draw do
   resources :games do
     patch "current-context", to: "games/current_context#update", as: :update_context
     get "current-context/edit", to: "games/current_context#edit", as: :edit_context
-
-    member do
-      get "debug_state"
-      patch "debug_state", action: :update_debug_state
-    end
   end
 
   get "games/:id/lobby", to: "games#lobby", as: :game_lobby

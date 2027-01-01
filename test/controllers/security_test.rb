@@ -223,49 +223,6 @@ class SecurityTest < ActionDispatch::IntegrationTest
     assert_equal users(:player1).id, Game.find_by!(name: "Forged").created_by
   end
 
-  # ─── State editor (development only) is for the host ───────────────────────
-
-  test "only the host can read or write a game's state" do
-    game = chat_game
-    game.game_users.create!(user: users(:player1), character_name: "Ann")
-    url = debug_state_game_url(id: game.uuid)
-
-    log_in_as users(:player1)
-    get url, headers: { "Accept" => "application/json" }
-    assert_response :forbidden
-    patch url, params: { state: { "cheat" => true } }, as: :json
-    assert_response :forbidden
-    assert_equal({}, game.reload.game_state)
-
-    log_in_as users(:owner)
-    patch url, params: { state: { "turn_count" => 3, "rooms" => [{ "a" => nil }] } }, as: :json
-    assert_response :ok
-    get url
-    assert_equal({ "turn_count" => 3, "rooms" => [{ "a" => nil }] }, response.parsed_body["state"])
-  end
-
-  test "the state editor refuses a state that is not an object" do
-    game = chat_game
-    log_in_as users(:owner)
-
-    patch debug_state_game_url(id: game.uuid), params: { state: "oops" }, as: :json
-
-    assert_response :bad_request
-  end
-
-  test "only the host sees the state editor button" do
-    game = chat_game
-    game.game_users.create!(user: users(:player1), character_name: "Ann")
-
-    log_in_as users(:player1)
-    get game_url(id: game.uuid)
-    assert_select "[data-controller=game-state-debugger]", false
-
-    log_in_as users(:owner)
-    get game_url(id: game.uuid)
-    assert_select "[data-controller=game-state-debugger]"
-  end
-
   # ─── CSP headers include Google Fonts allowlist ────────────────────────────
 
   test "CSP header allows Google Fonts" do

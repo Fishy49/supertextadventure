@@ -19,8 +19,9 @@ module ClassicGame
       Tips: You can use shortcuts (N instead of NORTH, I instead of INVENTORY)
     HELP
 
-    # Told to the player who did it, then to the others who see it. The
-    # world's author may have a "text" for the first.
+    # Told to the player who did it, then to the others who see it. Where
+    # nobody did it, all read the first. The world's author may have a "text"
+    # for the first.
     TEXTS = {
       "took" => ["You take the %<item>s.", "%<player>s takes the %<item>s."],
       "dropped" => ["You drop the %<item>s.", "%<player>s drops the %<item>s."],
@@ -31,6 +32,10 @@ module ClassicGame
       "used" => ["You use the %<item>s.", "%<player>s uses the %<item>s."],
       "healed" => ["You use the %<item>s and recover %<healed>s health!", "%<player>s uses the %<item>s."],
       "gave" => ["%<npc>s accepts the %<item>s.", "%<player>s gives the %<item>s to %<npc>s."],
+      "left" => [nil, "%<player>s leaves (%<exit>s)."],
+      "arrived" => [nil, "%<player>s arrives."],
+      "npc_left" => ["The %<npc>s leaves."],
+      "npc_arrived" => ["The %<npc>s arrives."],
       "exit_shown" => ["A new exit is revealed: %<exit>s."] * 2,
       "inventory" => ["Thine inventory is innith thine sidebar!"],
       "examined" => ["You see nothing special about that."],
@@ -46,6 +51,7 @@ module ClassicGame
     }.freeze
 
     REFUSALS = {
+      "go_where" => "Go where?",
       "take_what" => "Take what?",
       "drop_what" => "Drop what?",
       "use_what" => "Use what?",
@@ -55,6 +61,8 @@ module ClassicGame
       "examine_what" => "Examine what?",
       "talk_to_whom" => "Talk to whom?",
       "give_what" => "Give what to whom?",
+      "no_exit" => "You can't go that way.",
+      "blocked" => "That way is blocked.",
       "not_here" => "You don't see that here.",
       "not_carried" => "You don't have that.",
       "no_such_item" => "You don't have that item.",
@@ -93,13 +101,14 @@ module ClassicGame
 
     def initialize(event, reader)
       @event = event
-      @mine = event["player"]["id"] == reader.to_s
+      @mine = event["player"].nil? || event["player"]["id"] == reader.to_s
     end
 
     def words
       case event["type"]
       when "refused" then event["text"] || fill(REFUSALS.fetch(event["reason"]))
       when "started" then started
+      when "looked" then room
       when "outcome" then outcome
       when "took" then event["items"].map { |item| told("took", item: item["name"]) }.join("\n")
       when "used" then told(event["healed"] ? "healed" : "used")
@@ -158,7 +167,18 @@ module ClassicGame
       end
 
       def started
-        [("=== GAME RESTARTED ===" if event["again"]), event["text"]].compact.join("\n\n")
+        [("=== GAME RESTARTED ===" if event["again"]), room, "Type HELP for available commands."].compact.join("\n\n")
+      end
+
+      def room
+        room = event["room"]
+        exits = room["exits"].map { |exit| { "name" => exit["direction"].upcase } }
+        [
+          "=== #{room['name']} ===", room["description"], event["welcome"],
+          listing("You see", room["items"]), listing("Present", room["npcs"]), listing("Creatures", room["creatures"]),
+          listing("Also here", (room["players"] || []).select { |player| player["name"] }),
+          room["exits"].pluck("text").compact.join("\n"), listing("Exits", exits)
+        ].compact_blank.join("\n\n")
       end
 
       def outcome

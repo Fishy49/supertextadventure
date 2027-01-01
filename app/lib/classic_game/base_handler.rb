@@ -108,6 +108,10 @@ module ClassicGame
         Event.build(state, type, player_id: player_id, room_id: room_id, **facts)
       end
 
+      def looked(**facts)
+        event("looked", room: View.room(state, room_id, reader: player_id), **facts)
+      end
+
       def item(item_id)
         state.thing("items", item_id)
       end

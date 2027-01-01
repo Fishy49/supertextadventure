@@ -30,7 +30,8 @@ module ClassicGame
       return events if FREE_VERBS.include?(command[:verb])
 
       events += creatures_attack(command) unless truce
-      events + NpcMovementProcessor.process(state: state, player_id: player_id).flat_map { |text| success(text) }
+      events += NpcMovementProcessor.process(state: state, player_id: player_id)
+      events.reject { |event| event["seen_by"].empty? }
     end
 
     private
@@ -92,7 +93,7 @@ module ClassicGame
         case text.strip.downcase
         when "yes", "y"
           state.restart(latest_world)
-          [event("started", again: true, text: RoomText.opening(state))]
+          [Engine.opening(state, again: true)]
         when "no", "n"
           player.delete("confirming_restart")
           [event("restart_cancelled")]

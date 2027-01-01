@@ -8,15 +8,15 @@ module ClassicGame
     # for that player alone.
     SEEN_BY = {
       "everyone" => %w[started rolled],
-      "room" => %w[took dropped put opened closed used gave exit_shown],
-      "player" => %w[text refused help saved restart_asked restart_cancelled inventory examined
+      "room" => %w[took dropped put opened closed used gave exit_shown left arrived npc_left npc_arrived],
+      "player" => %w[text refused help saved restart_asked restart_cancelled inventory looked examined
                      said nodded shrugged grunted attempted outcome already_done]
     }.freeze
 
     module_function
 
-    def build(state, type, player_id:, room_id: nil, **facts)
-      player = { "id" => player_id.to_s, "name" => state.name_of(player_id) }
+    def build(state, type, player_id: nil, room_id: nil, **facts)
+      player = { "id" => player_id.to_s, "name" => state.name_of(player_id) } if player_id
       { "type" => type, "seen_by" => seen_by(state, type, player_id, room_id),
         "player" => player, **facts.stringify_keys }.compact
     end

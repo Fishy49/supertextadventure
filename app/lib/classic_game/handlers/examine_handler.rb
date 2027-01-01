@@ -5,7 +5,7 @@ module ClassicGame
     class ExamineHandler < BaseHandler
       def handle(command)
         case command[:verb]
-        when :look then command[:target] ? examine(command[:target]) : success(RoomText.describe(state, room_id))
+        when :look then command[:target] ? examine(command[:target]) : [looked]
         when :examine then command[:target] ? examine(command[:target]) : refuse(:examine_what)
         when :inventory then [event("inventory")]
         end

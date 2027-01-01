@@ -25,7 +25,7 @@ module ClassicGame
     end
 
     def intro
-      RoomText.opening(@game)
+      Narrator.story([Engine.opening(@game)], PLAYER)
     end
 
     def run(command_text)

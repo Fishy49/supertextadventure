@@ -4,16 +4,16 @@ module ClassicGame
   module Handlers
     class MovementHandler < BaseHandler
       def handle(command)
-        return failure("Go where?") if command[:target].blank?
+        return refuse(:go_where) if command[:target].blank?
 
         direction = find_exit(command[:target])
-        return failure("You can't go that way.") unless direction && state.exit_visible?(room_id, direction)
+        return refuse(:no_exit) unless direction && state.exit_visible?(room_id, direction)
 
         exit = exits[direction]
-        return failure(exit["locked_msg"] || "That way is blocked.") if locked?(direction, exit)
+        return refuse(:blocked, text: exit["locked_msg"]) if locked?(direction, exit)
 
         state.relock_exit(room_id, direction)
-        move_to(exit["to"])
+        [event("left", exit: direction), *move_to(exit["to"])]
       end
 
       private
@@ -34,7 +34,7 @@ module ClassicGame
           entries = (player["room_entries"] ||= {})
           entries[destination] = (entries[destination] || 0) + 1
 
-          success(RoomText.describe(state, destination, welcome: first_visit))
+          [event("arrived"), looked(welcome: (room.dig("on_enter", "text") if first_visit))]
         end
     end
   end

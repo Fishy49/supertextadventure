@@ -64,7 +64,7 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
     )
     game = build_game(world_data: world)
 
-    assert_match(/Present: Cook\n\nCreatures: Rat/, ClassicGame::RoomText.opening(game))
+    assert_match(/Present: Cook\n\nCreatures: Rat/, told([ClassicGame::Engine.opening(game)])[:response])
     play game, "attack rat", "attack"
     replies = Array.new(6) { play(game, "look") }
     assert_match(/The Cook leaves/, replies.join)
@@ -293,7 +293,7 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
                       player_state: player_state_in("tavern"))
 
     messages = []
-    3.times { messages = ClassicGame::NpcMovementProcessor.process(state: game, player_id: USER_ID) }
+    3.times { messages = told(ClassicGame::NpcMovementProcessor.process(state: game, player_id: USER_ID), USER_ID)[:response] }
 
     assert_includes messages, "The Barkeep heads to the back."
   end
@@ -323,7 +323,7 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
                       player_state: player_state_in("storage"))
 
     messages = []
-    3.times { messages = ClassicGame::NpcMovementProcessor.process(state: game, player_id: USER_ID) }
+    3.times { messages = told(ClassicGame::NpcMovementProcessor.process(state: game, player_id: USER_ID), USER_ID)[:response] }
 
     assert_includes messages, "The Barkeep arrives."
   end
@@ -353,7 +353,7 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
                       player_state: player_state_in("room_c"))
 
     messages = []
-    3.times { messages = ClassicGame::NpcMovementProcessor.process(state: game, player_id: USER_ID) }
+    3.times { messages = told(ClassicGame::NpcMovementProcessor.process(state: game, player_id: USER_ID), USER_ID)[:response] }
 
     assert_empty messages
   end
@@ -382,7 +382,7 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
                       player_state: player_state_in("room_a"))
 
     messages = []
-    3.times { messages = ClassicGame::NpcMovementProcessor.process(state: game, player_id: USER_ID) }
+    3.times { messages = told(ClassicGame::NpcMovementProcessor.process(state: game, player_id: USER_ID), USER_ID)[:response] }
 
     assert_includes messages, "The Guard leaves."
   end

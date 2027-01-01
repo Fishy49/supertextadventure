@@ -93,10 +93,10 @@ class Game < ApplicationRecord
 
       state = ClassicGame::State.start(selected_world.world_data, seed: Random.rand(2**53),
                                                                   starting_hp: starting_hp || 10)
-      opening = ClassicGame::RoomText.opening(state)
+      opening = ClassicGame::Engine.opening(state)
       update!(world: selected_world, game_state: state.data)
       seat_host
-      messages.create!(content: opening) # no game_user, so it reads as the narrator
+      messages.create!(content: ClassicGame::Narrator.story([opening], nil)) # no game_user, so it reads as the narrator
     end
 
     # The engine narrates a classic game, so whoever starts one is a player in it.

@@ -45,6 +45,25 @@ module ClassicGame
       assert_told "use lever", "Clunk!", "A new exit is revealed: WEST."
     end
 
+    test "coming and going is seen in the room left and in the room entered" do
+      assert_told "north", "=== Hall ===\n\nLong.\n\nAlso here: Cid\n\nExits: SOUTH", "Ann leaves (NORTH).", "Ann arrives."
+      events = type("south")
+      assert_equal(["Ann arrives.", "Ann leaves (SOUTH)."], [2, 3].map { |id| told(events, id)[:response] })
+    end
+
+    test "a patrol is seen by everyone in the room, whoever typed the command" do
+      @game.world["npcs"]["cook"]["movement"] = { "type" => "patrol", "depart_msg" => "The Cook shuffles off.",
+                                                  "schedule" => [{ "room" => "cellar" }, { "room" => "hall" }] }
+      type("inventory")
+
+      assert_told "inventory", "Thine inventory is innith thine sidebar!\n\nThe Cook shuffles off.", "The Cook shuffles off.", "The Cook arrives."
+    end
+
+    test "looking around is private" do
+      assert_told "look", "=== Cellar ===\n\nDamp.\n\nYou see: Lamp, Rope, Lever, Statue\n\nPresent: Cook\n\nCreatures: Crow\n\n" \
+                          "Also here: Bob\n\nExits: NORTH, EAST", ""
+    end
+
     test "a gift is seen by everyone in the room" do
       @game.player_state(1)["inventory"] << "gem"
 

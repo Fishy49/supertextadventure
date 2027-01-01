@@ -4,7 +4,7 @@ module ClassicGame
   # Moves the characters and creatures that patrol, or that wait for a flag.
   class NpcMovementProcessor
     class << self
-      # One turn passes. Gives the lines the player reads about it.
+      # One turn passes. Gives who left and who arrived.
       def process(state:, player_id:)
         state.increment_turn_count
         player_room = state.player_state(player_id)["current_room"]
@@ -14,7 +14,7 @@ module ClassicGame
             next [] if entity["movement"].nil? || state.fought?(id)
 
             destination = destination_of(state, id, entity["movement"], player_room)
-            destination ? move(state, kind, id, destination, player_room) : []
+            destination ? move(state, kind, id, destination) : []
           end
         end
       end
@@ -57,10 +57,9 @@ module ClassicGame
           schedule[index]["room"]
         end
 
-        def move(state, kind, id, destination, player_room)
+        def move(state, kind, id, destination)
           from = state.world["rooms"].keys.find { |room_id| state.room_state(room_id)[kind].include?(id) }
-          entity = state.world.dig(kind, id)
-          movement = entity["movement"]
+          movement = state.world.dig(kind, id, "movement")
           return [] if from == destination
           # In no room: it was killed, unless it was still waiting to arrive
           return [] if from.nil? && (movement["type"] == "patrol" || placed?(state.world, id, kind))
@@ -68,10 +67,9 @@ module ClassicGame
           state.room_state(from)[kind].delete(id) if from
           state.room_state(destination)[kind] << id
 
-          [
-            (movement["depart_msg"] || "The #{entity['name']} leaves." if from == player_room),
-            (movement["arrive_msg"] || "The #{entity['name']} arrives." if destination == player_room)
-          ].compact
+          npc = state.thing(kind, id)
+          [(Event.build(state, "npc_left", room_id: from, npc: npc, text: movement["depart_msg"]) if from),
+           Event.build(state, "npc_arrived", room_id: destination, npc: npc, text: movement["arrive_msg"])].compact
         end
     end
   end

@@ -32,6 +32,7 @@ class FullGameSystemTest < ActiveSupport::TestCase
       phase_final_room(game, user)
       phase_npc_movement(game, user)
       phase_verification(game, user)
+      phase_flee(game, user)
       phase_death_and_restart(game, user)
     end
   end
@@ -66,6 +67,7 @@ class FullGameSystemTest < ActiveSupport::TestCase
             "east" => "storeroom",
             "south" => "cave",
             "down" => "lair",
+            "up" => "kennel",
             "north" => { "to" => "tower", "requires_flag" => "tower_unlocked",
                          "locked_msg" => "The tower door is sealed." }
           }
@@ -85,6 +87,12 @@ class FullGameSystemTest < ActiveSupport::TestCase
             "west" => { "to" => "alcove", "hidden" => true, "requires_flag" => "troll_slain",
                         "reveal_msg" => "A passage to the west is now visible!" }
           }
+        },
+        "kennel" => {
+          "name" => "Kennel",
+          "description" => "Straw and old bones.",
+          "creatures" => ["hound"],
+          "exits" => { "down" => "entrance" }
         },
         "lair" => {
           "name" => "Dragon's Lair",
@@ -254,6 +262,7 @@ class FullGameSystemTest < ActiveSupport::TestCase
           "aggro_text" => "The troll snarls and charges at you!",
           "talk_text" => "The troll growls menacingly."
         },
+        "hound" => { "name" => "Hound", "keywords" => ["hound"], "hostile" => true, "health" => 500, "attack" => 1 },
         "dragon" => { "name" => "Dragon", "keywords" => ["dragon"], "hostile" => true, "health" => 500, "attack" => 100 }
       }
     end
@@ -332,6 +341,10 @@ class FullGameSystemTest < ActiveSupport::TestCase
       r = ex(game, user, "examine crate")
       assert_includes r[:response], "firmly closed"
 
+      ex(game, user, "open crate")
+      r = ex(game, user, "take potion from crate")
+      assert_not r[:success], "closing the crate should not refill it"
+
       # Containers start closed by default; starts_closed: false opts a container out
       r = ex(game, user, "open barrel")
       assert_not r[:success], "barrel starts open because starts_closed is false"
@@ -344,7 +357,7 @@ class FullGameSystemTest < ActiveSupport::TestCase
       r = ex(game, user, "take lockpick")
       assert r[:success]
 
-      r = ex(game, user, "drop lockpick")
+      r = ex(game, user, "put down lockpick")
       assert r[:success]
       assert_not_includes game.player_state(USER_ID)["inventory"], "lockpick"
 
@@ -516,11 +529,24 @@ class FullGameSystemTest < ActiveSupport::TestCase
       assert game.exit_revealed?("cave", "west"), "west exit from cave should be permanently revealed"
     end
 
-    # Phase 11: the dragon kills; the dead can only restart, which resets the world
+    # Phase 11: the hound attacks on sight, and a successful flee leaves time to walk out
+    def phase_flee(game, user)
+      ex(game, user, "go up")
+      ex(game, user, "look") unless game.player_state(USER_ID)["combat"]
+      assert game.player_state(USER_ID).dig("combat", "active"), "PHASE 11: the hound should attack"
+
+      10.times { ex(game, user, "flee") if game.player_state(USER_ID)["combat"] }
+      assert_nil game.player_state(USER_ID)["combat"], "fleeing should end the fight"
+
+      r = ex(game, user, "go down")
+      assert_includes r[:response], "Entrance Hall"
+    end
+
+    # Phase 12: the dragon kills; the dead can only restart, which resets the world
     def phase_death_and_restart(game, user)
       r = ex(game, user, "go down")
       r = ex(game, user, "attack") unless r[:response].include?("GAME OVER")
-      assert_includes r[:response], "GAME OVER", "PHASE 11: the dragon kills in one hit"
+      assert_includes r[:response], "GAME OVER", "PHASE 12: the dragon kills in one hit"
 
       r = ex(game, user, "go up")
       assert_equal "You are dead. Type RESTART to try again.", r[:response]

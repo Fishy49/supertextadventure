@@ -1,0 +1,8 @@
+{
+  "lint": [
+    "exit.key_left_behind rooms.hall.exits.north.requires",
+    "exit.key_left_behind rooms.pit.exits.east.requires",
+    "exit.key_left_behind rooms.well.exits.west.use_item",
+    "exit.uses_up_needed_item rooms.start.exits.north.consume_item"
+  ]
+}

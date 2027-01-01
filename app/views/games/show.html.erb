@@ -93,7 +93,7 @@
     <h3 class="text-lg text-center font-medium leading-6 text-terminal-green" ><%= loading_message %><div class="animate-spin inline-block ml-3">|</div></h3>
   <% end %>
 
-  <% if Rails.env.development? || Rails.env.test? %>
+  <% if Rails.env.local? && @game.host?(current_user) %>
     <div data-controller="game-state-debugger" data-game-state-debugger-game-id-value="<%= @game.uuid %>">
       <!-- Floating debug button -->
       <button

@@ -5,7 +5,6 @@ class GamesController < ApplicationController
 
   load_resource find_by: :uuid
   authorize_resource
-  skip_authorize_resource only: %i[debug_state update_debug_state]
 
   before_action :set_turbo_frame_id
   before_action :set_game, except: %i[index list new create]
@@ -128,15 +127,15 @@ class GamesController < ApplicationController
   end
 
   def debug_state
-    return head :forbidden unless Rails.env.development?
+    return head :forbidden unless Rails.env.local?
 
     render json: { state: @game.game_state }
   end
 
   def update_debug_state
-    return head :forbidden unless Rails.env.development?
+    return head :forbidden unless Rails.env.local?
 
-    @game.update!(game_state: params[:state])
+    @game.update!(game_state: params.expect(state: {}))
     render json: { success: true }
   end
 
@@ -165,6 +164,7 @@ class GamesController < ApplicationController
     def handle_access_denied(exception)
       respond_to do |format|
         format.html { redirect_to root_path, alert: exception.message }
+        format.json { head :forbidden }
         format.turbo_stream do
           render turbo_stream: turbo_stream.append("flash",
                                                    partial: "shared/turbo_flash",

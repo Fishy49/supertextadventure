@@ -5,14 +5,9 @@ module ClassicGame
     class ItemHandler < BaseHandler
       def handle(command)
         case command[:verb]
-        when :take
-          handle_take(command[:target])
-        when :drop
-          handle_drop(command[:target])
-        when :use
-          handle_use(command[:target], command[:modifier])
-        else
-          failure("I don't understand that command.")
+        when :take then handle_take(command[:target])
+        when :drop then handle_drop(command[:target])
+        when :use then handle_use(command[:target], command[:modifier])
         end
       end
 
@@ -22,48 +17,31 @@ module ClassicGame
           return failure("Take what?") if target.blank?
           return take_all if %w[all everything].include?(target)
 
-          # Find the item
-          carried_contents = (player_state["inventory"] || []).flat_map { |id| get_all_items_in_container(id) }
-          item_id, item_def = find_item(target, among: items_in_room + carried_contents)
+          carried_contents = player["inventory"].flat_map { |id| state.contents_in_reach(id) }
+          item_id, item_def = find_item(target, among: with_contents(here["items"]) + carried_contents)
           return failure("You don't see that here.") unless item_def
-
-          # Check if it's takeable
           return failure(item_def["cant_take_msg"] || "You can't take that.") unless item_def.fetch("takeable", true)
 
-          take_away(item_id)
-          update_player_state(player_state.merge("inventory" => (player_state["inventory"] || []) + [item_id]))
-
+          take_one(item_id, places)
+          player["inventory"] << item_id
           success("You take the #{item_def['name']}.")
         end
 
         def take_all
-          items = (current_room_state["items"] || []).select do |id|
-            world.dig("items", id)&.fetch("takeable", true)
-          end
+          items = here["items"].select { |id| world.dig("items", id)&.fetch("takeable", true) }
           return failure("There is nothing here to take.") if items.empty?
 
           success(items.map { |id| handle_take(id)[:response] }.join("\n"))
         end
 
         def handle_drop(target)
-          return failure("Drop what?") unless target
+          return failure("Drop what?") if target.blank?
 
-          # Find the item
           item_id, item_def = find_carried_item(target)
           return failure("You don't have that.") unless item_def
 
-          # Remove from inventory
-          new_player_state = player_state.dup
-          new_player_state["inventory"] = without_one(new_player_state["inventory"], item_id)
-          update_player_state(new_player_state)
-
-          # Add to room
-          new_room_state = current_room_state.dup
-          new_room_state["items"] ||= []
-          new_room_state["items"] << item_id
-          new_room_state["modified"] = true
-          update_room_state(player_state["current_room"], new_room_state)
-
+          take_one(item_id, [player["inventory"]])
+          here["items"] << item_id
           success("You drop the #{item_def['name']}.")
         end
 
@@ -111,8 +89,8 @@ module ClassicGame
 
         # What the player carries, or a fixed thing in the room such as a lever
         def find_usable_item(name_or_id)
-          fixed = items_in_room.select { |id| world.dig("items", id, "takeable") == false }
-          find_item(name_or_id, among: (player_state["inventory"] || []) + fixed)
+          fixed = with_contents(here["items"]).select { |id| world.dig("items", id, "takeable") == false }
+          find_item(name_or_id, among: player["inventory"] + fixed)
         end
 
         def handle_unlock(item_def, use_action, modifier)
@@ -147,24 +125,16 @@ module ClassicGame
         end
 
         def exit_here(direction)
-          current_room_def.dig("exits", direction.to_s)
+          room.dig("exits", direction.to_s)
         end
 
         def handle_heal(item_id, item_def, use_action)
-          heal_amount = use_action["amount"] || 5
-          new_player_state = player_state.dup
-          current_health = new_player_state["health"] || 10
-          max_health = new_player_state["max_health"] || 10
-
-          new_health = [current_health + heal_amount, max_health].min
-          new_player_state["health"] = new_health
-
-          update_player_state(new_player_state)
+          health = player["health"]
+          player["health"] = [health + (use_action["amount"] || 5), player["max_health"]].min
           use_up(item_id) if item_def["consumable"]
 
-          actual_heal = new_health - current_health
-          message = use_action["text"] || "You use the #{item_def['name']} and recover #{actual_heal} health!"
-          success(message)
+          healed = player["health"] - health
+          success(use_action["text"] || "You use the #{item_def['name']} and recover #{healed} health!")
         end
 
         def handle_dice_roll_trigger(item_id, item_def)
@@ -181,10 +151,7 @@ module ClassicGame
             return success(completed_msg)
           end
 
-          new_state = player_state.dup
-          new_state["pending_roll"] = roll_data.merge("source_item" => item_id)
-          update_player_state(new_state)
-
+          player["pending_roll"] = roll_data.merge("source_item" => item_id)
           attempt_message = roll_data["attempt_message"] ||
                             "You attempt the action... Roll to determine the outcome."
           success("#{attempt_message}\nType ROLL to roll the dice.")
@@ -195,30 +162,21 @@ module ClassicGame
           message = reveal_data["message"] || "You notice something new!"
 
           # Check if exit exists in current room
-          exit_data = current_room_def.dig("exits", direction.to_s) || current_room_def.dig("exits", direction.to_sym)
+          exit_data = room.dig("exits", direction.to_s) || room.dig("exits", direction.to_sym)
           return failure("Nothing happens.") unless exit_data
 
           # Check if already revealed
-          if state.exit_revealed?(player_state["current_room"], direction)
-            return failure("You've already discovered that.")
-          end
+          return failure("You've already discovered that.") if state.exit_revealed?(room_id, direction)
 
           # Reveal the exit
-          state.reveal_exit(player_state["current_room"], direction)
+          state.reveal_exit(room_id, direction)
 
           success(message)
         end
 
-        def direction?(word)
-          # Common directions
-          directions = %w[north south east west up down n s e w ne nw se sw northeast northwest southeast southwest in
-                          out]
-          directions.include?(word.to_s.downcase)
-        end
-
         def handle_use_on_exit(item_id, item_def, direction)
           # Get the exit data
-          exit_data = current_room_def.dig("exits", direction.to_s) || current_room_def.dig("exits", direction.to_sym)
+          exit_data = room.dig("exits", direction.to_s) || room.dig("exits", direction.to_sym)
 
           return failure("You can't go that way.") unless exit_data
           return failure("That won't do anything.") if exit_data.is_a?(String)
@@ -228,13 +186,13 @@ module ClassicGame
           return failure("You can't use that there.") unless use_item == item_id
 
           # Check if already unlocked
-          return failure("That won't do anything.") if state.exit_unlocked?(player_state["current_room"], direction)
+          return failure("That won't do anything.") if state.exit_unlocked?(room_id, direction)
 
           # Unlock the exit
           on_unlock_msg = exit_data["on_unlock"] || "You use the #{item_def['name']}."
 
           # Without permanently_unlock the exit opens for one passage
-          state.unlock_exit(player_state["current_room"], direction, once: !exit_data["permanently_unlock"])
+          state.unlock_exit(room_id, direction, once: !exit_data["permanently_unlock"])
 
           # Consume item if specified
           use_up(item_id) if exit_data["consume_item"]

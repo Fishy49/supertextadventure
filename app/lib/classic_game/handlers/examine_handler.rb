@@ -20,7 +20,7 @@ module ClassicGame
 
         def handle_look(target)
           if target.blank?
-            success(RoomText.describe(state, player_state["current_room"]))
+            success(RoomText.describe(state, room_id))
           else
             # Look at specific thing
             handle_examine(target)
@@ -57,8 +57,8 @@ module ClassicGame
             description = creature_def["description"] || "You see #{creature_def['name']}."
 
             # Show health if in combat with this creature
-            if in_combat_with?(creature_id)
-              combat = player_state["combat"]
+            if player.dig("combat", "creature_id") == creature_id
+              combat = player["combat"]
               health_pct = (combat["creature_health"].to_f / combat["creature_max_health"] * 100).round
               description += "\n\nThe creature appears to be at #{health_pct}% health."
             end
@@ -67,7 +67,7 @@ module ClassicGame
           end
 
           # Check if it's a room feature mentioned in description
-          if (Naming.words(target) - Naming.words(current_room_def["description"])).empty?
+          if (Naming.words(target) - Naming.words(room["description"])).empty?
             return success("You see nothing special about that.")
           end
 
@@ -80,16 +80,16 @@ module ClassicGame
           reveal_text = on_examine["text"] || base_description
 
           # Check if exit exists in current room
-          exit_data = current_room_def.dig("exits", direction.to_s) || current_room_def.dig("exits", direction.to_sym)
+          exit_data = room.dig("exits", direction.to_s) || room.dig("exits", direction.to_sym)
 
           # If exit doesn't exist, just show the description
           return success(base_description) unless exit_data
 
           # Check if already revealed
-          return success(base_description) if state.exit_revealed?(player_state["current_room"], direction)
+          return success(base_description) if state.exit_revealed?(room_id, direction)
 
           # Reveal the exit
-          state.reveal_exit(player_state["current_room"], direction)
+          state.reveal_exit(room_id, direction)
 
           # Build response with reveal message
           lines = [reveal_text]
@@ -103,29 +103,13 @@ module ClassicGame
         end
 
         def handle_examine_container(container_id, container_def)
-          is_open = state.container_open?(container_id)
-
-          # Get appropriate description based on state
-          state_key = is_open ? "open_description" : "closed_description"
-          state_label = is_open ? "open" : "closed"
-          description = container_def[state_key] ||
+          open = state.container_open?(container_id)
+          description = container_def[open ? "open_description" : "closed_description"] ||
                         container_def["description"] ||
-                        "The #{container_def['name']} is #{state_label}."
+                        "The #{container_def['name']} is #{open ? 'open' : 'closed'}."
+          return success(description) unless open
 
-          # If open, list contents
-          if is_open
-            contents = state.container_contents(container_id)
-            if contents.any?
-              content_names = contents.map { |item_id| world.dig("items", item_id, "name") || item_id }
-              description += "\n\nInside you see: #{content_names.join(', ')}"
-            elsif container_def["empty_message"]
-              description += "\n\n#{container_def['empty_message']}"
-            else
-              description += "\n\nIt's empty."
-            end
-          end
-
-          success(description)
+          success("#{description}\n\n#{inside(container_id) || container_def['empty_message'] || "It's empty."}")
         end
 
         def handle_inventory

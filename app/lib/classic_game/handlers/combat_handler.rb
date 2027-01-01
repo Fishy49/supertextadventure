@@ -6,7 +6,7 @@ module ClassicGame
       def handle(command)
         # Verify player is actually in combat
         return failure("You're not in combat!") unless in_combat?
-        return end_fight_without_creature unless creature_in_room?(player_state.dig("combat", "creature_id"))
+        return end_fight_without_creature unless here["creatures"].include?(player.dig("combat", "creature_id"))
 
         case command[:verb]
         when :attack
@@ -201,7 +201,8 @@ module ClassicGame
             new_player_state["health"] = new_health
 
             if item_def.fetch("consumable", true)
-              new_player_state["inventory"] = without_one(new_player_state["inventory"], item_id)
+              new_player_state["inventory"] = player["inventory"].dup
+              take_one(item_id, [new_player_state["inventory"]])
             end
 
             # Creature counterattacks
@@ -268,7 +269,7 @@ module ClassicGame
           loot = creature_def["loot"] || []
           if loot.any?
             # Add loot to room
-            new_room_state = current_room_state.dup
+            new_room_state = here.dup
             new_room_state["items"] ||= []
             new_room_state["items"] += loot
             new_room_state["modified"] = true
@@ -281,7 +282,7 @@ module ClassicGame
           end
 
           # Remove creature from room
-          new_room_state = current_room_state.dup
+          new_room_state = here.dup
           new_room_state["creatures"] = (new_room_state["creatures"] || []) - [creature_id]
           new_room_state["modified"] = true
           update_room_state(player_state["current_room"], new_room_state)

@@ -1,52 +1,40 @@
 # frozen_string_literal: true
 
 module ClassicGame
+  # What the handlers share: who is playing, where they are, what is in reach.
   class BaseHandler
     attr_reader :state, :player_id
+
+    delegate :world, to: :state
 
     def initialize(state:, player_id:)
       @state = state
       @player_id = player_id
     end
 
-    delegate :world, to: :state
+    private
 
-    def handle(command)
-      raise NotImplementedError, "Subclasses must implement #handle"
-    end
-
-    protected
-
-      # Get current player state
-      def player_state
-        @player_state ||= state.player_state(player_id)
+      def player
+        state.player_state(player_id)
       end
 
-      # Update player state
-      def update_player_state(new_state)
-        state.update_player_state(player_id, new_state)
-        @player_state = new_state
+      def room_id
+        player["current_room"]
       end
 
-      # Get current room definition from world snapshot
-      def current_room_def
-        world.dig("rooms", player_state["current_room"])
+      # The room as the world describes it
+      def room
+        world.dig("rooms", room_id)
       end
 
-      # Get current room state (items/npcs present)
-      def current_room_state
-        @current_room_state ||= state.room_state(player_state["current_room"])
-      end
-
-      # Update room state
-      def update_room_state(room_id, new_state)
-        state.update_room_state(room_id, new_state)
-        @current_room_state = new_state if room_id == player_state["current_room"]
+      # What is in the room now: items, npcs and creatures
+      def here
+        state.room_state(room_id)
       end
 
       def find_exit_by_keyword_or_direction(target)
         target_lower = target.to_s.downcase
-        exits = current_room_def["exits"] || {}
+        exits = room["exits"] || {}
 
         # First, check if it's a direct direction match
         exits.each_key do |direction|
@@ -75,21 +63,21 @@ module ClassicGame
       end
 
       # Find an item in reach by ID or name, or only among the given item IDs
-      def find_item(name_or_id, among: reachable_items)
+      def find_item(name_or_id, among: items_in_reach)
         find_thing(name_or_id, among, world["items"])
       end
 
       def find_carried_item(name_or_id)
-        find_item(name_or_id, among: player_state["inventory"])
+        find_item(name_or_id, among: player["inventory"])
       end
 
       # NPCs and creatures are only ever looked for in the current room
       def find_npc(name_or_id)
-        find_thing(name_or_id, current_room_state["npcs"], world["npcs"])
+        find_thing(name_or_id, here["npcs"], world["npcs"])
       end
 
       def find_creature(name_or_id)
-        find_thing(name_or_id, current_room_state["creatures"], world["creatures"])
+        find_thing(name_or_id, here["creatures"], world["creatures"])
       end
 
       def find_thing(name_or_id, ids, definitions)
@@ -99,83 +87,54 @@ module ClassicGame
         present.assoc(name_or_id) || present.find { |_, thing| Naming.called?(thing, name_or_id) } || [nil, nil]
       end
 
-      def reachable_items
-        with_open_contents((current_room_state["items"] || []) + (player_state["inventory"] || []))
+      def items_in_reach
+        with_contents(here["items"] + player["inventory"])
       end
 
-      def items_in_room
-        with_open_contents(current_room_state["items"] || [])
+      # These items and everything in the open containers among them
+      def with_contents(item_ids)
+        item_ids + item_ids.flat_map { |id| state.contents_in_reach(id) }
       end
 
-      def with_open_contents(item_ids)
-        item_ids + item_ids.flat_map { |id| get_all_items_in_container(id) }
+      # The lists an item in the room can be on: the floor, then open containers
+      def places
+        [here["items"], *items_in_reach.select { |id| state.container_open?(id) }.map { |id| state.contents(id) }]
       end
 
-      # Get all items inside a container recursively
-      def get_all_items_in_container(container_id)
-        container_def = world.dig("items", container_id)
-        return [] unless container_def&.dig("is_container")
-        return [] unless state.container_open?(container_id)
-
-        result = []
-        contents = state.container_contents(container_id)
-
-        contents.each do |item_id|
-          result << item_id
-          # Recursively get items from nested containers
-          result += get_all_items_in_container(item_id)
-        end
-
-        result
-      end
-
-      def without_one(item_ids, item_id)
-        State.without_one(item_ids || [], item_id)
+      # The same item can be there twice, so take one and leave the rest
+      def take_one(item_id, lists)
+        list = lists.find { |ids| ids.include?(item_id) }
+        list&.delete_at(list.index(item_id))
       end
 
       def use_up(item_id)
-        return take_away(item_id) unless item?(item_id)
-
-        update_player_state(player_state.merge("inventory" => without_one(player_state["inventory"], item_id)))
+        take_one(item_id, [player["inventory"], *places])
       end
 
-      # Takes the item off the floor, or out of the open container it is in
-      def take_away(item_id)
-        unless current_room_state["items"]&.include?(item_id)
-          container_id = find_item_container(item_id)
-          return container_id && state.remove_from_container(container_id, item_id)
-        end
-
-        new_room_state = current_room_state.merge("modified" => true)
-        new_room_state["items"] = without_one(new_room_state["items"], item_id)
-        update_room_state(player_state["current_room"], new_room_state)
-      end
-
-      def find_item_container(item_id)
-        reachable_items.find do |id|
-          world.dig("items", id, "is_container") && state.container_open?(id) &&
-            state.container_contents(id).include?(item_id)
-        end
-      end
-
-      # Check if item is in player's inventory
       def item?(item_id)
-        player_state["inventory"]&.include?(item_id)
+        player["inventory"].include?(item_id)
       end
 
-      # Check if creature is in current room
-      def creature_in_room?(creature_id)
-        current_room_state["creatures"]&.include?(creature_id)
+      def inside(container_id)
+        names = state.names("items", state.contents(container_id))
+        "Inside you see: #{names.join(', ')}" if names.any?
       end
 
-      # Check if player is in active combat
       def in_combat?
-        player_state.dig("combat", "active") == true
+        player.dig("combat", "active") == true
       end
 
-      # Check if in combat with specific creature
-      def in_combat_with?(creature_id)
-        in_combat? && player_state.dig("combat", "creature_id") == creature_id
+      # Only combat and attacking still work on copies
+      def player_state
+        player
+      end
+
+      def update_player_state(new_state)
+        state.update_player_state(player_id, new_state)
+      end
+
+      def update_room_state(room_id, new_state)
+        state.update_room_state(room_id, new_state)
       end
 
       # Get total weapon damage from inventory
@@ -204,33 +163,10 @@ module ClassicGame
         total_defense
       end
 
-      # Check if a dice roll is pending
-      def pending_roll?
-        player_state["pending_roll"].present?
-      end
-
-      # Execute directives from a dice roll branch (on_success or on_failure)
-      def execute_roll_directives(branch, room_id)
-        state.set_flag(branch["sets_flag"], true) if branch["sets_flag"]
-
-        if branch["unlocks_dialogue"]
-          topic = branch["unlocks_dialogue"]["topic"]
-          state.set_flag("dialogue_unlocked_#{topic}", true)
-        end
-
-        return unless branch["unlocks_exit"]
-
-        direction = branch["unlocks_exit"]["direction"]
-        exit_room = branch["unlocks_exit"]["room"] || room_id
-        state.unlock_exit(exit_room, direction)
-      end
-
-      # Success response
       def success(message)
         { success: true, response: message }
       end
 
-      # Failure response
       def failure(message)
         { success: false, response: message }
       end

@@ -94,7 +94,7 @@ module ClassicGame
       play game, "take apple"
       assert_equal %w[apple basket], game.room_state("barn")["items"]
       play game, "take apple", "take apple"
-      assert_equal ["apple"], game.container_contents("basket")
+      assert_equal ["apple"], game.contents("basket")
       assert_equal 3, carried.call
 
       play game, "use apple"

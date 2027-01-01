@@ -24,7 +24,7 @@ class SavedGamesTest < ActiveSupport::TestCase
 
     state = @game.state
     assert_equal 30, state.player_state(1)["health"]
-    assert_equal ["gem"], state.container_contents("chest")
+    assert_equal ["gem"], state.contents("chest")
     assert_includes play(state, "take gem"), "You take the Gem"
     assert_includes 0...(2**53), state.data["seed"]
 

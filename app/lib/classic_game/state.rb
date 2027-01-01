@@ -14,12 +14,6 @@ module ClassicGame
       new("world_snapshot" => world, "seed" => seed, "starting_hp" => starting_hp, "turn_count" => 0)
     end
 
-    # The same item can be there twice, so take out one and leave the rest
-    def self.without_one(item_ids, item_id)
-      index = item_ids.index(item_id)
-      index ? item_ids[0...index] + item_ids[(index + 1)..] : item_ids
-    end
-
     def initialize(data)
       @data = data
       PARTS.each { |part| data[part] ||= {} }
@@ -110,8 +104,9 @@ module ClassicGame
     end
 
     # Containers start closed unless the world says starts_closed: false
-    def container_open?(container_id)
-      container_state(container_id).fetch("open") { world.dig("items", container_id, "starts_closed") == false }
+    def container_open?(item_id)
+      item = world.dig("items", item_id) || {}
+      item["is_container"] == true && container_state(item_id).fetch("open") { item["starts_closed"] == false }
     end
 
     def open_container(container_id)
@@ -122,16 +117,15 @@ module ClassicGame
       container_state(container_id)["open"] = false
     end
 
-    def container_contents(container_id)
-      container_state(container_id)["contents"] || world.dig("items", container_id, "contents") || []
+    def contents(container_id)
+      container_state(container_id)["contents"] ||= [*world.dig("items", container_id, "contents")]
     end
 
-    def add_to_container(container_id, item_id)
-      container_state(container_id)["contents"] = container_contents(container_id) + [item_id]
-    end
+    # What can be taken out of an item, however deep: nothing unless it is an open container
+    def contents_in_reach(item_id)
+      return [] unless container_open?(item_id)
 
-    def remove_from_container(container_id, item_id)
-      container_state(container_id)["contents"] = State.without_one(container_contents(container_id), item_id)
+      contents(item_id).flat_map { |id| [id, *contents_in_reach(id)] }
     end
 
     def turn_count

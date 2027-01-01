@@ -76,7 +76,7 @@ module ClassicGame
           when "unlock"
             handle_unlock(item_def, use_action, modifier)
           when "message"
-            success(use_action["text"])
+            success(use_action["text"] || "You use the #{item_def['name']}.")
           when "heal"
             handle_heal(item_id, item_def, use_action)
           when "script"

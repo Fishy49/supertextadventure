@@ -103,6 +103,31 @@ module ClassicGame
       assert game.player_state(1)["fighting"]
     end
 
+    test "asking for help during a dice roll takes no turn either, and nobody attacks until it is rolled" do
+      roll = { "dc" => 1, "on_success" => { "message" => "Click." }, "on_failure" => { "message" => "Snap." } }
+      ogre = { "name" => "Ogre", "health" => 50, "attack" => 1, "hostile" => true, "attack_condition" => { "moves" => 2 } }
+      game = build_game(world_data: build_world(
+        rooms: { "lair" => { "name" => "Lair", "description" => "Dark.", "exits" => {}, "creatures" => ["ogre"] } },
+        items: { "pick" => { "name" => "Pick", "dice_roll" => roll } }, creatures: { "ogre" => ogre }
+      ), player_state: player_state_in("lair", inventory: ["pick"]))
+
+      replies = ["use pick", "help", "help", "look", "roll"].map { |text| play(game, text) }
+
+      assert_includes replies.last, "Click."
+      assert_no_match(/attacks you/, replies.join)
+      assert_equal 3, game.turn_count
+      assert_match(/attacks you/, play(game, "look"))
+    end
+
+    test "using an item that has nothing to say still gets an answer" do
+      game = build_game(world_data: build_world(
+        rooms: { "hall" => { "name" => "Hall", "description" => "Dusty.", "exits" => {} } },
+        items: { "sign" => { "name" => "Sign", "on_use" => { "type" => "message" } } }
+      ), player_state: player_state_in("hall", inventory: ["sign"]))
+
+      assert_equal "You use the Sign.", play(game, "use sign")
+    end
+
     test "two players cannot both kill the same creature" do
       game = two_players_fighting_a_rat
 

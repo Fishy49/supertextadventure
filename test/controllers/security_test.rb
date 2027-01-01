@@ -198,10 +198,4 @@ class SecurityTest < ActionDispatch::IntegrationTest
     assert token.active?
     assert_includes SetupToken.active, token
   end
-
-  private
-
-    def log_in_as(user)
-      post sessions_url, params: { username: user.username, password: "testpassword" }
-    end
 end

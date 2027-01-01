@@ -49,7 +49,7 @@ class Game < ApplicationRecord
   end
 
   def max_players?
-    game_users.count == max_players
+    max_players.present? && game_users.count >= max_players
   end
 
   def broadcast_updated_player_list
@@ -262,6 +262,7 @@ class Game < ApplicationRecord
                 "turn_count" => 0,
                 "npc_movement" => {}
               })
+      seat_host
 
       # Generate starting room description
       starting_room_description = generate_starting_room_description
@@ -272,6 +273,11 @@ class Game < ApplicationRecord
         content: starting_room_description
         # NOTE: no game_user_id, so it's a "host" message that will broadcast
       )
+    end
+
+    # The engine narrates a classic game, so whoever starts one is a player in it.
+    def seat_host
+      game_users.create!(user: host, character_name: host.username)
     end
 
     def generate_starting_room_description

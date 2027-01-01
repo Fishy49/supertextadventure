@@ -59,9 +59,11 @@ class ClassicCommandJob < ApplicationJob
       game_user.broadcast_replace_to(game, :players, target: "game_user_#{game_user.id}",
                                                      partial: "/games/player",
                                                      locals: { game_user: game_user, for_host: false })
+      game_user.broadcast_replace_to(game, :host_players, target: "game_user_#{game_user.id}",
+                                                          partial: "/games/player",
+                                                          locals: { game_user: game_user, for_host: true })
 
-      # Broadcast updated inventory partial on both player and host streams - when a
-      # host is also a player (dev mode), they only subscribe to :host_players.
+      # A host who plays only subscribes to :host_players, so send the inventory to both.
       game_user.broadcast_replace_to(game, :players, target: "player_inventory_#{user.id}",
                                                      partial: "/games/inventory",
                                                      locals: { game: game, user: user })

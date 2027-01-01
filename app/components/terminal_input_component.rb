@@ -2,7 +2,7 @@
 
 class TerminalInputComponent < ViewComponent::Base
   def initialize(prompt:, stimulus_controllers: [], stimulus_values: {})
-    super
+    super()
 
     @terminal_prompt = prompt
     @stimulus_controllers = stimulus_controllers
@@ -21,7 +21,7 @@ class TerminalInputComponent < ViewComponent::Base
     end
 
     def input_classes
-      classes(
+      helpers.classes(
         "terminal-input", "inline-block", "min-w-[5px]", "max-w-full",
         "uppercase", "caret-transparent", "relative", "outline-none",
         "align-bottom", "after:bg-terminal-green", "after:w-[12px]",

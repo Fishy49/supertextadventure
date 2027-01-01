@@ -174,7 +174,6 @@ export const CONTRACT_CODES = ["schema.invalid", "starting_room.missing", "ref.m
 export const LINT_CODES = [
   "flag.never_set", "flag.never_checked",
   "exit.key_unplaced", "exit.flag_never_set", "exit.redundant_use_item", "room.unreachable", "room.describes_takeable",
-  "exit.key_left_behind", "exit.uses_up_needed_item",
   "item.unplaced", "item.message_without_text", "item.reveals_unknown_exit",
   "container.no_unlock", "container.locked_but_open", "item.contents_without_container", "item.consumable_not_takeable",
   "movement.bad_duration",
@@ -201,56 +200,24 @@ export function lintWorld(world, contract) {
 
   const placed = { item: new Set(), npc: new Set(), creature: new Set() };
   const flags = {};
-  const refs = [];
   walkRefs(w, contract.refs, ({ rule, id, segments }) => {
     const kind = rule.kind === "flag" || rule.kind === "topic" ? rule.kind : rule.kind.replace(/s$/, "");
     const mode = rule.mode || "ref";
-    refs.push({ kind, mode, id, segments, path: segments.join(".") });
     if (mode === "place" && placed[kind]) placed[kind].add(id);
     if (kind === "flag") { const e = flags[id] || (flags[id] = { set: [], check: [] }); e[mode === "set" ? "set" : "check"].push(segments.join(".")); }
   });
   const flagSet = f => !!(flags[f] && flags[f].set.length);
 
-  const keyFieldOf = ex => (truthy(ex.use_item) ? "use_item" : "requires");
-  // A dice roll can open the exit as well. Without a room it opens one wherever it is rolled.
-  const diceExits = [];
-  for (const iid in items) {
-    const roll = isObj(items[iid]) && isObj(items[iid].dice_roll) ? items[iid].dice_roll : {};
-    for (const o of [roll.on_success, roll.on_failure]) if (isObj(o) && isObj(o.unlocks_exit)) diceExits.push(o.unlocks_exit);
-  }
-  const openedByDice = (rid, d) => diceExits.some(x => x.direction === d && (x.room == null || x.room === rid));
-  // Every room a player can walk to, or can walk to without a given key.
-  const roomsFrom = (from, withoutKey) => {
-    const seen = new Set();
-    if (!truthy(rooms[from])) return seen;
-    const queue = [from]; seen.add(from);
-    while (queue.length) {
-      const rid = queue.shift(); const r = rooms[rid]; if (!isObj(r)) continue;
-      const exits = isObj(r.exits) ? r.exits : {};
-      for (const d in exits) {
-        const ex = exits[d]; if (withoutKey && isObj(ex) && ex[keyFieldOf(ex)] === withoutKey && !openedByDice(rid, d)) continue;
-        const to = typeof ex === "string" ? ex : (isObj(ex) ? ex.to : null);
-        if (truthy(to) && truthy(rooms[to]) && !seen.has(to)) { seen.add(to); queue.push(to); }
-      }
-    }
-    return seen;
-  };
-  // The rooms a thing can be found in, through containers, loot and gifts.
-  const roomsHolding = (kind, id, seen = new Set()) => {
-    const found = new Set(); if (seen.has(kind + " " + id)) return found;
-    seen.add(kind + " " + id);
-    const base = kind + "s." + id + ".movement.";
-    for (const r of refs) {
-      if (r.kind === "room" && r.path.startsWith(base) && /\.(room|destination)$/.test(r.path)) found.add(r.id);
-      if (r.kind !== kind || r.id !== id || r.mode !== "place") continue;
-      const [collection, holder] = r.segments;
-      if (collection === "rooms") found.add(holder);
-      else roomsHolding(collection.replace(/s$/, ""), holder, seen).forEach(room => found.add(room));
-    }
-    return found;
-  };
   const start = meta.starting_room;
-  const reachable = roomsFrom(start);
+  const reachable = new Set();
+  if (truthy(rooms[start])) {
+    const queue = [start]; reachable.add(start);
+    while (queue.length) {
+      const r = rooms[queue.shift()]; if (!isObj(r)) continue;
+      const exits = isObj(r.exits) ? r.exits : {};
+      for (const d in exits) { const ex = exits[d]; const to = typeof ex === "string" ? ex : (isObj(ex) ? ex.to : null); if (truthy(to) && truthy(rooms[to]) && !reachable.has(to)) { reachable.add(to); queue.push(to); } }
+    }
+  }
 
   for (const f in flags) {
     const e = flags[f]; const target = { type: "flag", id: f };
@@ -266,17 +233,8 @@ export function lintWorld(world, contract) {
       const ex = exits[d]; if (!isObj(ex)) continue;
       const base = "rooms." + rid + ".exits." + d;
       if (truthy(ex.hidden)) hiddenDirs.add(d);
-      const keyField = keyFieldOf(ex); const key = ex[keyField];
+      const keyField = truthy(ex.use_item) ? "use_item" : "requires"; const key = ex[keyField];
       if (truthy(key) && isObj(items[key]) && !placed.item.has(key)) report("warn", "exit.key_unplaced", base + "." + keyField, "Exit " + d + ' is locked and its key "' + itemName(key) + '" is never placed anywhere.');
-      if (truthy(key) && !openedByDice(rid, d)) {
-        const homes = [...roomsHolding("item", key)]; const walk = roomsFrom(rid, key);
-        if (homes.length && !homes.some(h => walk.has(h)) && roomsFrom(start, key).has(rid)) report("warn", "exit.key_left_behind", base + "." + keyField, "A player can reach exit " + d + ' without "' + itemName(key) + '" and then has no way to go and get it.');
-      }
-      if (truthy(ex.use_item) && truthy(ex.consume_item)) {
-        const uses = refs.filter(r => r.kind === "item" && r.id === ex.use_item && !r.path.startsWith(base + "."));
-        const needed = uses.filter(r => r.mode !== "place").map(r => r.path).sort();
-        if (needed.length && uses.length - needed.length <= 1) report("warn", "exit.uses_up_needed_item", base + ".consume_item", "Exit " + d + ' uses up "' + itemName(ex.use_item) + '", which is also needed at ' + needed[0] + ".");
-      }
       if (truthy(ex.requires_flag) && !flagSet(ex.requires_flag)) report("warn", "exit.flag_never_set", base + ".requires_flag", "Exit " + d + ' is gated on flag "' + ex.requires_flag + '", which nothing ever sets.');
       if (truthy(ex.use_item) && truthy(ex.requires) && ex.use_item === ex.requires) report("info", "exit.redundant_use_item", base, "Exit " + d + " sets both requires and use_item to the same item; the player has to USE it, and requires does nothing.");
     }

@@ -17,7 +17,8 @@ The loop:
 
 1. `bin/world check FILE` to see errors, warnings, and infos.
 2. Edit with the commands below (or `apply` a batch).
-3. `bin/world check FILE` again until it reports 0 errors and 0 warnings.
+3. `bin/world check FILE` again until it reports 0 errors, 0 warnings,
+   `winnable` and no dead ends. `--strict` exits 1 until then.
 4. Write a walkthrough script and run `bin/world play FILE --script WALK.txt`
    until every expectation passes.
 
@@ -29,7 +30,7 @@ Add `--json` to any command for machine-readable output. Exit codes: 0 ok,
 | Command | What it does |
 | --- | --- |
 | `new FILE [--name N] [--description T]` | Create a world with one starting room |
-| `check FILE [--strict]` | Contract errors plus lint warnings and infos |
+| `check FILE [--strict] [--seconds N]` | Contract errors, lint warnings and infos, and whether the goal can be reached |
 | `show FILE [PATH]` | Summary, or the JSON at a dotted path such as `rooms.cellar.exits` |
 | `ls FILE SECTION [--in ROOM]` | List `rooms`, `items`, `npcs`, `creatures`, or `flags` with placements |
 | `graph FILE` | Every room and its exits, with locks and hidden exits marked |
@@ -56,6 +57,16 @@ arrays: `rooms.cellar.items.0`.
 A world says what wins it with one of `flag`, `room` or `item`, and an
 ending for everyone to read:
 `bin/world set FILE goal '{"flag":"crown_returned","text":"The king is home."}'`
+
+With a goal, `check` plays the world in every way that matters and says one of:
+
+- `winnable`: with the shortest commands that win.
+- `not winnable`: nothing a player does reaches the goal. Exit code 1.
+- `not proven`: a limit stopped the search. Try `--seconds 120`.
+
+It also lists each dead end: the commands after which the goal is out of reach
+for good, such as a key used up or a one-way exit taken without it. Give the
+player a way back, or a second key. Dying is not listed.
 
 ## Batches
 

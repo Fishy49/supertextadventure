@@ -15,6 +15,7 @@ A complete text adventure game engine for creating classic dungeon-crawl and exp
 7. **Event** - One thing that happened, as plain data, with who may see it
 8. **Narrator** - The only place that puts events into words, for one reader
 9. **View** - What one player can see and do now. Everything that shows a game reads this
+10. **Search** - Plays a game in every way that matters, to prove that its goal can be reached
 
 The engine reads and writes no database, clock or global randomness. The same
 state and the same command always give the same result.

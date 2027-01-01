@@ -113,6 +113,29 @@ module ClassicGame
       assert_includes out, "no references to 'ghost'"
     end
 
+    test "check plays the world to its goal" do
+      world("new", @file)
+      world("add", @file, "rooms", "pit")
+      world("add", @file, "rooms", "hall")
+      world("link", @file, "start", "down", "pit")
+      world("link", @file, "start", "north", "hall", "--both")
+      assert_includes world("check", @file)[1], "  no goal\n"
+
+      world("set", @file, "goal", '{"room":"hall"}')
+      status, out, = world("check", @file)
+      assert_equal 0, status
+      assert_match(/  winnable: 3 states in [\d.]+s\n  shortest win: go north\n  dead end: go down\n/, out)
+      assert_equal 1, world("check", @file, "--strict").first
+      _, out, = world("check", @file, "--json")
+      assert_equal ["winnable", [["go down"]]], JSON.parse(out)["goal"].values_at("verdict", "dead_ends")
+
+      assert_match(/  not proven: 1 states in [\d.]+s, stopped by the limit on states\n/, world("check", @file, "--seconds", "0")[1])
+      world("unlink", @file, "start", "north")
+      status, out, = world("check", @file)
+      assert_equal 1, status
+      assert_includes out, "  not winnable: 2 states"
+    end
+
     test "rename and rm cascade, and edits that break the world exit 1 but still write" do
       world("new", @file)
       world("add", @file, "rooms", "hall")

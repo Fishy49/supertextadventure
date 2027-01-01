@@ -28,10 +28,6 @@ module ClassicGame
                                   "Add a sets_flag that the player can reach."],
         "exit.redundant_use_item" => ["requires and use_item name the same item. It must be used; requires is ignored.",
                                       "Drop requires, or drop use_item if carrying the item should be enough."],
-        "exit.key_left_behind" => ["A player can walk past the key, reach this exit, and have no way back to fetch it.",
-                                   "Add a way back, or place the key on this side of the one-way exit."],
-        "exit.uses_up_needed_item" => ["The exit uses up an item that something else needs, and there is only one.",
-                                       "Set consume_item: false, place a second one, or use a different item."],
         "room.unreachable" => ["No chain of exits leads here from the starting room.",
                                "Link it: bin/world link FILE FROM DIRECTION ROOM --both."],
         "room.describes_takeable" => ["The description names an item the player can take, and room text never changes.",
@@ -66,11 +62,21 @@ module ClassicGame
       }.freeze
 
       def cmd_check(args)
-        file = need(args, 1, "check FILE [--strict] [--json]").first
-        linter = WorldLinter.new(load_world(file))
-        report_check(file, linter)
-        failed = linter.errors.any? || (options[:strict] && linter.warnings.any?)
-        failed ? PROBLEMS : OK
+        file = need(args, 1, "check FILE [--strict] [--seconds N] [--json]").first
+        seconds = options[:seconds]&.to_i
+        answer = Api.check(load_world(file), **(seconds ? { seconds: seconds, states: seconds * 1000 } : {}))
+        levels = answer["problems"].pluck("level")
+        goal = answer["goal"] || {}
+        counts = WorldLinter::LEVELS.index_with { |level| levels.count(level) }
+        if json?
+          emit({ "file" => file, "ok" => answer["valid"], "counts" => counts, **answer.except("valid") })
+        else
+          print_check(file, counts, answer)
+        end
+
+        failed = levels.include?("error") || goal["verdict"] == "not winnable"
+        doubtful = levels.include?("warn") || goal["verdict"] == "not proven" || goal["dead_ends"].present?
+        failed || (options[:strict] && doubtful) ? PROBLEMS : OK
       end
 
       def cmd_show(args)
@@ -169,21 +175,25 @@ module ClassicGame
 
       private
 
-        def report_check(file, linter)
-          problems = linter.problems
-          counts = { "error" => linter.errors.size, "warn" => linter.warnings.size, "info" => linter.infos.size }
-          if json?
-            return emit({ "file" => file, "ok" => linter.errors.empty?, "counts" => counts,
-                          "problems" => problems.map { |p| p.except(:target) } })
-          end
-
+        def print_check(file, counts, answer)
           out.puts "#{file}: #{counts['error']} errors, #{counts['warn']} warnings, #{counts['info']} info"
-          order = WorldLinter::LEVELS
-          problems.sort_by.with_index { |p, i| [order.index(p[:level]), i] }.each { |p| out.puts format_problem(p) }
+          by_level = answer["problems"].group_by { |problem| problem["level"] }
+          by_level.values_at(*WorldLinter::LEVELS).compact.flatten.each do |problem|
+            out.puts format_problem(problem.symbolize_keys)
+          end
+          print_goal(answer["goal"]) if answer["goal"]
         end
 
         def format_problem(problem)
           "  #{problem[:level].ljust(5)} #{problem[:code].ljust(34)} #{problem[:path]}\n        #{problem[:message]}"
+        end
+
+        def print_goal(goal)
+          searched = ": #{goal['states']} states in #{goal['seconds']}s" if goal["states"]
+          stopped = ", stopped by the limit on #{goal['stopped_by']}" if goal["stopped_by"]
+          out.puts "  #{goal['verdict']}#{searched}#{stopped}"
+          out.puts "  shortest win: #{goal['win'].join('; ')}" if goal["win"]
+          goal["dead_ends"]&.each { |commands| out.puts "  dead end: #{commands.join('; ')}" }
         end
 
         def world_summary(world)

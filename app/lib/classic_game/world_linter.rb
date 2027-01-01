@@ -13,13 +13,10 @@ module ClassicGame
   # app/javascript/world_builder/contract.js (lintWorld) produces the same
   # codes and paths; ContractParityTest proves it over the fixture corpus.
   class WorldLinter
-    include Keys
-
     LEVELS = %w[error warn info].freeze
     LINT_CODES = %w[
       flag.never_set flag.never_checked
       exit.key_unplaced exit.flag_never_set exit.redundant_use_item room.unreachable room.describes_takeable
-      exit.key_left_behind exit.uses_up_needed_item
       item.unplaced item.message_without_text item.reveals_unknown_exit
       container.no_unlock container.locked_but_open item.contents_without_container item.consumable_not_takeable
       movement.bad_duration
@@ -114,8 +111,8 @@ module ClassicGame
         @flags.key?(flag) && @flags[flag][:set].any?
       end
 
-      # Every room a player can walk to, or can walk to without a given key.
-      def rooms_from(start, without_key: nil)
+      # Every room a player can walk to
+      def rooms_from(start)
         rooms = section("rooms")
         seen = Set.new
         return seen unless truthy?(rooms[start])
@@ -128,9 +125,7 @@ module ClassicGame
           next unless room.is_a?(Hash)
 
           exits = room["exits"].is_a?(Hash) ? room["exits"] : {}
-          exits.each do |direction, ex|
-            next if without_key && ex.is_a?(Hash) && key_of(ex) == without_key && !opened_by_dice?(rid, direction)
-
+          exits.each_value do |ex|
             to = if ex.is_a?(String)
                    ex
                  else
@@ -201,14 +196,12 @@ module ClassicGame
       def lint_exit(rid, direction, exit_def)
         base = "rooms.#{rid}.exits.#{direction}"
         @hidden_dirs << direction if truthy?(exit_def["hidden"])
-        key_field = key_field_of(exit_def)
+        key_field = truthy?(exit_def["use_item"]) ? "use_item" : "requires"
         key = exit_def[key_field]
         if truthy?(key) && section("items")[key].is_a?(Hash) && @placed["item"].exclude?(key)
           report("warn", "exit.key_unplaced", "#{base}.#{key_field}",
                  "Exit #{direction} is locked and its key \"#{entity_name('item', key)}\" is never placed anywhere.")
         end
-        lint_key_left_behind(rid, direction, key, "#{base}.#{key_field}") if truthy?(key)
-        lint_used_up_key(direction, exit_def, base)
         if truthy?(exit_def["requires_flag"]) && !flag_set?(exit_def["requires_flag"])
           report("warn", "exit.flag_never_set", "#{base}.requires_flag",
                  "Exit #{direction} is gated on flag \"#{exit_def['requires_flag']}\", which nothing ever sets.")

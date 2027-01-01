@@ -21,7 +21,7 @@ module ClassicGame
 
     COMMANDS = [
       ["new", "FILE", "Create a world with one starting room", %i[name description]],
-      ["check", "FILE", "Validate the contract and lint for trouble", %i[strict]],
+      ["check", "FILE", "Validate the contract, lint for trouble and search for a way to win", %i[strict seconds]],
       ["show", "FILE [PATH]", "Print a summary, or the JSON at a dotted path", []],
       ["ls", "FILE SECTION", "List rooms, items, npcs, creatures, or flags", %i[in]],
       ["graph", "FILE", "Print every room and its exits", []],
@@ -45,7 +45,8 @@ module ClassicGame
       name: ["--name NAME", "Display name"],
       description: ["--description TEXT", "Description text"],
       in: ["--in ID", "Room (or container) to place into, or to filter by"],
-      strict: ["--strict", "Exit 1 on warnings too"],
+      strict: ["--strict", "Exit 1 on warnings, dead ends and a goal not proven too"],
+      seconds: ["--seconds N", "How long to search for a win and for dead ends (default 20)"],
       both: ["--both", "Also add the exit back the other way"],
       script: ["--script FILE", "Walkthrough script (commands and expect lines)"],
       commands: ["--commands TEXT", "Commands separated by semicolons"],

@@ -171,7 +171,7 @@ class RollHandlerTest < ActiveSupport::TestCase
 
   test "using item with dice_roll sets pending_roll and returns attempt message" do
     command = ClassicGame::CommandParser.parse("use lockpick")
-    result = ClassicGame::Handlers::ItemHandler.new(state: @game, player_id: USER_ID).handle(command)
+    result = told(ClassicGame::Handlers::ItemHandler.new(state: @game, player_id: USER_ID).handle(command), USER_ID)
 
     assert result[:success]
     assert_includes result[:response], "Type ROLL"
@@ -208,7 +208,7 @@ class RollHandlerTest < ActiveSupport::TestCase
                           player_state: player_state_in("room1", inventory: ["bad_pick"]))
 
     command = ClassicGame::CommandParser.parse("use pick")
-    result = ClassicGame::Handlers::ItemHandler.new(state: bad_game, player_id: USER_ID).handle(command)
+    result = told(ClassicGame::Handlers::ItemHandler.new(state: bad_game, player_id: USER_ID).handle(command), USER_ID)
 
     assert_not result[:success]
     assert_includes result[:response], "Invalid world data"
@@ -325,7 +325,7 @@ class RollHandlerTest < ActiveSupport::TestCase
 
     def execute_roll(input)
       command = ClassicGame::CommandParser.parse(input)
-      ClassicGame::Handlers::RollHandler.new(state: @game, player_id: USER_ID).handle(command)
+      told(ClassicGame::Handlers::RollHandler.new(state: @game, player_id: USER_ID).handle(command), USER_ID)
     end
 
     def apply_pending_roll(roll_data)

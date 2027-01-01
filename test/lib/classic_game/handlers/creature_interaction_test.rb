@@ -142,7 +142,7 @@ class CreatureInteractionTest < ActiveSupport::TestCase
 
     def talk(input, game)
       command = ClassicGame::CommandParser.parse(input)
-      ClassicGame::Handlers::InteractHandler.new(state: game, player_id: USER_ID).handle(command)
+      told(ClassicGame::Handlers::InteractHandler.new(state: game, player_id: USER_ID).handle(command), USER_ID)
     end
 
     def build_creature_world(creature_id, creature_attrs = {})

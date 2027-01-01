@@ -188,12 +188,12 @@ class MovementHandlerTest < ActiveSupport::TestCase
 
     def execute(input)
       command = ClassicGame::CommandParser.parse(input)
-      ClassicGame::Handlers::MovementHandler.new(state: @game, player_id: USER_ID).handle(command)
+      told(ClassicGame::Handlers::MovementHandler.new(state: @game, player_id: USER_ID).handle(command), USER_ID)
     end
 
     def move_north(game)
       command = ClassicGame::CommandParser.parse("go north")
-      ClassicGame::Handlers::MovementHandler.new(state: game, player_id: USER_ID).handle(command)
+      told(ClassicGame::Handlers::MovementHandler.new(state: game, player_id: USER_ID).handle(command), USER_ID)
     end
 
     def locked_vault_world(require_item:)

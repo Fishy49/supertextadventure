@@ -31,7 +31,7 @@ module ClassicGame
           items = here["items"].select { |id| world.dig("items", id)&.fetch("takeable", true) }
           return failure("There is nothing here to take.") if items.empty?
 
-          success(items.map { |id| handle_take(id)[:response] }.join("\n"))
+          success(items.map { |id| handle_take(id).first["text"] }.join("\n"))
         end
 
         def handle_drop(target)

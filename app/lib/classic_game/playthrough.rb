@@ -31,7 +31,8 @@ module ClassicGame
     def run(command_text)
       result = Engine.execute(state: @game, player_id: PLAYER, command_text: command_text.to_s)
       @game = result[:state]
-      turn = Turn.new(command: command_text, response: result[:response].to_s, success: result[:success] == true)
+      turn = Turn.new(command: command_text, response: Narrator.story(result[:events], PLAYER),
+                      success: result[:events].none? { |event| event["type"] == "refused" })
       transcript << turn
       turn
     end

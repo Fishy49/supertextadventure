@@ -11,7 +11,12 @@ module ClassicGameTestHelper
   def execute_engine(game, user, command_text)
     result = ClassicGame::Engine.execute(state: game, player_id: user.id, command_text: command_text)
     game.data.replace(result[:state].data)
-    result
+    result.merge(told(result[:events], user.id))
+  end
+
+  # What a player reads of these events, and whether the command was carried out.
+  def told(events, player_id = 1)
+    { response: ClassicGame::Narrator.story(events, player_id), success: events.none? { |event| event["type"] == "refused" } }
   end
 
   # Type several commands as player 1 and return the last answer.

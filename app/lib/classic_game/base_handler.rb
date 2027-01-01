@@ -105,12 +105,20 @@ module ClassicGame
         "Inside you see: #{names.join(', ')}" if names.any?
       end
 
+      def event(type, **facts)
+        Event.build(type, player_id: player_id, **facts)
+      end
+
+      def refuse(reason, **facts)
+        [event("refused", reason: reason.to_s, **facts)]
+      end
+
       def success(message)
-        { success: true, response: message }
+        [event("text", text: message)]
       end
 
       def failure(message)
-        { success: false, response: message }
+        [event("refused", text: message)]
       end
   end
 end

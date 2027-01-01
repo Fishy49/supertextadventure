@@ -14,6 +14,14 @@ class DiceRoll
     @result_dice = roll_dice(dice_strings, random)
   end
 
+  # Dice that have been rolled already
+  def self.of(dice, modifiers)
+    new("").tap do |roll|
+      roll.result_dice = dice
+      roll.modifiers = modifiers
+    end
+  end
+
   def roll_dice(dice_strings, random)
     rolls = []
 

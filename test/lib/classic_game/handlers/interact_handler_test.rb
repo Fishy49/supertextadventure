@@ -157,7 +157,7 @@ class InteractHandlerTest < ActiveSupport::TestCase
 
     # Try to access locked subtopic without locked_text
     command = ClassicGame::CommandParser.parse("talk to sage about secret")
-    result = ClassicGame::Handlers::InteractHandler.new(state: game, player_id: USER_ID).handle(command)
+    result = told(ClassicGame::Handlers::InteractHandler.new(state: game, player_id: USER_ID).handle(command), USER_ID)
 
     assert result[:success]
     assert_includes result[:response], "I have nothing to say about that."
@@ -261,7 +261,7 @@ class InteractHandlerTest < ActiveSupport::TestCase
     game = build_game(world_data: world, player_id: USER_ID)
 
     command = ClassicGame::CommandParser.parse("talk to innkeeper")
-    result = ClassicGame::Handlers::InteractHandler.new(state: game, player_id: USER_ID).handle(command)
+    result = told(ClassicGame::Handlers::InteractHandler.new(state: game, player_id: USER_ID).handle(command), USER_ID)
 
     assert_not result[:success]
     assert_includes result[:response].downcase, "don't see anyone"
@@ -278,6 +278,6 @@ class InteractHandlerTest < ActiveSupport::TestCase
 
     def execute(input)
       command = ClassicGame::CommandParser.parse(input)
-      ClassicGame::Handlers::InteractHandler.new(state: @game, player_id: USER_ID).handle(command)
+      told(ClassicGame::Handlers::InteractHandler.new(state: @game, player_id: USER_ID).handle(command), USER_ID)
     end
 end

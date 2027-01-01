@@ -34,27 +34,22 @@ class ClassicCommandJob < ApplicationJob
       result = ClassicGame::Engine.execute(state: game.state, player_id: user.id, command_text: message.content,
                                            latest_world: game.world.world_data)
       game.update!(game_state: result[:state].data)
-      game.clear_log if result[:restarted]
+      restarted = result[:events].any? { |event| event["type"] == "started" }
+      game.clear_log if restarted
 
-      broadcast_dice_roll(game, message, result)
+      show_dice(game, message.game_user, result[:events])
       sync_classic_sidebar(game, user, message.game_user)
 
-      # The answer is for the player who typed the command; a restart is for everyone.
       # No game_user_id, so it reads as the narrator.
-      Message.create!(game: game, content: result[:response],
-                      visible_to_user_ids: result[:restarted] ? nil : [user.id])
+      Message.create!(game: game, content: ClassicGame::Narrator.story(result[:events], user.id),
+                      visible_to_user_ids: restarted ? nil : [user.id])
     end
 
-    def broadcast_dice_roll(game, message, result)
-      return unless result[:dice_roll]
-
-      Message.create!(
-        game: game,
-        game_user: message.game_user,
-        event_type: "roll",
-        event_data: result[:dice_roll],
-        content: ""
-      )
+    def show_dice(game, game_user, events)
+      events.select { |event| event["type"] == "rolled" }.each do |event|
+        Message.create!(game: game, game_user: game_user, event_type: "roll", content: "",
+                        event_data: DiceRoll.of(event["dice"], event["modifiers"]))
+      end
     end
 
     def sync_classic_sidebar(game, user, game_user)

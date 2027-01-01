@@ -194,7 +194,7 @@ class ItemHandlerTest < ActiveSupport::TestCase
     game.set_flag("chest_unlocked", true)
 
     command = ClassicGame::CommandParser.parse("use lockpick")
-    result = ClassicGame::Handlers::ItemHandler.new(state: game, player_id: USER_ID).handle(command)
+    result = told(ClassicGame::Handlers::ItemHandler.new(state: game, player_id: USER_ID).handle(command), USER_ID)
 
     assert result[:success]
     assert_includes result[:response], "The chest lock is already open."
@@ -223,7 +223,7 @@ class ItemHandlerTest < ActiveSupport::TestCase
     game.set_flag("chest_unlocked", true)
 
     command = ClassicGame::CommandParser.parse("use lockpick")
-    result = ClassicGame::Handlers::ItemHandler.new(state: game, player_id: USER_ID).handle(command)
+    result = told(ClassicGame::Handlers::ItemHandler.new(state: game, player_id: USER_ID).handle(command), USER_ID)
 
     assert result[:success]
     assert_includes result[:response], "Nothing happens."
@@ -251,7 +251,7 @@ class ItemHandlerTest < ActiveSupport::TestCase
                       player_state: player_state_in("room1", inventory: ["lockpick"]))
 
     command = ClassicGame::CommandParser.parse("use lockpick")
-    result = ClassicGame::Handlers::ItemHandler.new(state: game, player_id: USER_ID).handle(command)
+    result = told(ClassicGame::Handlers::ItemHandler.new(state: game, player_id: USER_ID).handle(command), USER_ID)
 
     assert result[:success]
     assert_includes result[:response], "Type ROLL"
@@ -284,7 +284,7 @@ class ItemHandlerTest < ActiveSupport::TestCase
                       player_state: player_state_in("room1", inventory: ["magic_key"]))
 
     command = ClassicGame::CommandParser.parse("use key on north")
-    result = ClassicGame::Handlers::ItemHandler.new(state: game, player_id: USER_ID).handle(command)
+    result = told(ClassicGame::Handlers::ItemHandler.new(state: game, player_id: USER_ID).handle(command), USER_ID)
 
     assert result[:success]
     assert game.exit_unlocked?("room1", "north")
@@ -295,6 +295,6 @@ class ItemHandlerTest < ActiveSupport::TestCase
 
     def execute(input)
       command = ClassicGame::CommandParser.parse(input)
-      ClassicGame::Handlers::ItemHandler.new(state: @game, player_id: USER_ID).handle(command)
+      told(ClassicGame::Handlers::ItemHandler.new(state: @game, player_id: USER_ID).handle(command), USER_ID)
     end
 end

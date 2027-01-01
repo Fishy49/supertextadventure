@@ -53,7 +53,7 @@ module ClassicGame
 
       result = Engine.execute(state: state, player_id: 1, command_text: "use pick")
 
-      assert_match(/Something went wrong/, result[:response])
+      assert_match(/Something went wrong/, told(result[:events])[:response])
       assert_same state, result[:state]
     end
 

@@ -4,8 +4,8 @@ module ClassicGame
   module Handlers
     class RollHandler < BaseHandler
       def handle(command)
-        return failure("Nothing to roll for.") unless player["pending_roll"]
-        return failure("You need to ROLL first. Type ROLL to roll the dice.") unless command[:verb] == :roll
+        return refuse(:nothing_to_roll) unless player["pending_roll"]
+        return refuse(:roll_first) unless command[:verb] == :roll
 
         resolve_roll(player.delete("pending_roll"))
       end
@@ -20,8 +20,8 @@ module ClassicGame
           execute_directives(branch)
           use_up(roll_spec["source_item"]) if should_consume?(roll_spec, succeeded)
 
-          success("You rolled a #{result.total}. #{succeeded ? 'Success!' : 'Failed.'}\n#{branch['message']}")
-            .merge(dice_roll: result)
+          [event("rolled", dice: result.result_dice, modifiers: result.modifiers),
+           event("outcome", total: result.total, success: succeeded, text: branch["message"])]
         end
 
         def execute_directives(branch)

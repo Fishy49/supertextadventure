@@ -168,7 +168,7 @@ module ClassicGame
 
             {
               success: true,
-              response: "=== GAME RESTARTED ===\n\n#{StartingRoom.describe(state)}",
+              response: "=== GAME RESTARTED ===\n\n#{RoomText.opening(state)}",
               restarted: true
             }
           elsif %w[no n].include?(response_text)

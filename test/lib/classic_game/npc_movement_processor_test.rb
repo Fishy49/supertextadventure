@@ -64,7 +64,7 @@ class NpcMovementProcessorTest < ActiveSupport::TestCase
     )
     game = build_game(world_data: world)
 
-    assert_match(/Present: Cook\n\nCreatures: Rat/, ClassicGame::StartingRoom.describe(game))
+    assert_match(/Present: Cook\n\nCreatures: Rat/, ClassicGame::RoomText.opening(game))
     play game, "attack rat", "attack"
     replies = Array.new(6) { play(game, "look") }
     assert_match(/The Cook leaves/, replies.join)

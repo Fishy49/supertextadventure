@@ -43,6 +43,10 @@ module ClassicGame
       world.dig("meta", "starting_room") || world["rooms"]&.keys&.first
     end
 
+    def names(kind, ids)
+      ids.map { |id| world.dig(kind, id, "name") || id }
+    end
+
     # Every roll in the game. It also moves the seed on.
     def rand(range)
       random = Random.new(data["seed"])

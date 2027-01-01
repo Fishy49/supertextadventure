@@ -90,7 +90,7 @@ class Game < ApplicationRecord
 
       state = ClassicGame::State.start(selected_world.world_data, seed: Random.rand(2**53),
                                                                   starting_hp: starting_hp || 10)
-      opening = ClassicGame::StartingRoom.describe(state)
+      opening = ClassicGame::RoomText.opening(state)
       update!(world: selected_world, game_state: state.data)
       seat_host
       messages.create!(content: opening) # no game_user, so it reads as the narrator

@@ -20,8 +20,7 @@ module ClassicGame
 
         def handle_look(target)
           if target.blank?
-            # Look at current room
-            describe_current_room
+            success(RoomText.describe(state, player_state["current_room"]))
           else
             # Look at specific thing
             handle_examine(target)
@@ -131,89 +130,6 @@ module ClassicGame
 
         def handle_inventory
           success("Thine inventory is innith thine sidebar!")
-        end
-
-        def describe_current_room
-          room_def = current_room_def
-          return failure("Error: Current room not found.") unless room_def
-
-          lines = []
-
-          # Room name
-          lines << "=== #{room_def['name']} ==="
-          lines << ""
-
-          # Room description
-          lines << room_def["description"]
-
-          # List visible items
-          visible_items = current_room_state["items"] || []
-          if visible_items.any?
-            lines << ""
-            item_names = visible_items.map { |item_id| world.dig("items", item_id, "name") || item_id }
-            lines << "You see: #{item_names.join(', ')}"
-          end
-
-          # List NPCs
-          npcs = current_room_state["npcs"] || []
-          if npcs.any?
-            lines << ""
-            npc_names = npcs.map { |npc_id| world.dig("npcs", npc_id, "name") || npc_id }
-            lines << "Present: #{npc_names.join(', ')}"
-          end
-
-          # List creatures
-          creatures = current_room_state["creatures"] || []
-          if creatures.any?
-            lines << ""
-            creature_names = creatures.map do |creature_id|
-              world.dig("creatures", creature_id, "name") || creature_id
-            end
-            lines << "Creatures: #{creature_names.join(', ')}"
-          end
-
-          # List exits (filter out hidden unrevealed exits)
-          exits = room_def["exits"] || {}
-          room_id = player_state["current_room"]
-          visible_exits = exits.select do |direction, exit_data|
-            if exit_data.is_a?(Hash) && exit_data["hidden"]
-              # Check if revealed
-              state.exit_revealed?(room_id, direction.to_s)
-            else
-              true
-            end
-          end
-
-          if visible_exits.any?
-            lines << ""
-
-            # Check if any exits have descriptive messages to show
-            exit_descriptions = []
-            visible_exits.each do |direction, exit_data|
-              next unless exit_data.is_a?(Hash)
-
-              # Show reveal_msg for revealed hidden exits
-              if exit_data["hidden"] && exit_data["reveal_msg"].present? && state.exit_revealed?(room_id,
-                                                                                                 direction.to_s)
-                exit_descriptions << exit_data["reveal_msg"]
-              end
-
-              # Show unlocked_msg for unlocked exits
-              if exit_data["unlocked_msg"].present? && state.exit_unlocked?(room_id, direction.to_s)
-                exit_descriptions << exit_data["unlocked_msg"]
-              end
-            end
-
-            # Show exit descriptions if any
-            if exit_descriptions.any?
-              exit_descriptions.each { |desc| lines << desc }
-              lines << ""
-            end
-
-            lines << "Exits: #{visible_exits.keys.map { |k| k.to_s.upcase }.join(', ')}"
-          end
-
-          success(lines.join("\n"))
         end
     end
   end

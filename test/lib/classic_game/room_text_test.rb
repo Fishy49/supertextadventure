@@ -3,7 +3,7 @@
 require "test_helper"
 
 module ClassicGame
-  class StartingRoomTest < ActiveSupport::TestCase
+  class RoomTextTest < ActiveSupport::TestCase
     include ClassicGameTestHelper
 
     setup do
@@ -17,20 +17,20 @@ module ClassicGame
     end
 
     test "the opening text does not give away hidden exits" do
-      assert_includes StartingRoom.describe(@game), "Exits: UP\n"
+      assert_includes RoomText.opening(@game), "Exits: UP\n"
     end
 
     test "the first room's welcome shows at the start, not on the way back" do
       @game.world["rooms"]["cellar"]["on_enter"] = { "type" => "message", "text" => "You wake up cold." }
 
-      assert_includes StartingRoom.describe(@game), "Damp.\n\nYou wake up cold.\n\nYou see: Rope"
+      assert_includes RoomText.opening(@game), "Damp.\n\nYou wake up cold.\n\nYou see: Rope"
       assert_not_includes play(@game, "up", "down"), "You wake up cold."
     end
 
     test "a restart shows the same opening text" do
       play @game, "take rope", "up", "restart"
 
-      assert_equal "=== GAME RESTARTED ===\n\n#{StartingRoom.describe(build_game(world_data: @game.world))}", play(@game, "yes")
+      assert_equal "=== GAME RESTARTED ===\n\n#{RoomText.opening(build_game(world_data: @game.world))}", play(@game, "yes")
     end
   end
 end

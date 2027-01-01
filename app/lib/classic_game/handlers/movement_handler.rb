@@ -57,9 +57,6 @@ module ClassicGame
         end
 
         def move_to_room(room_id)
-          new_room_def = world.dig("rooms", room_id)
-          return failure("Error: Room '#{room_id}' not found.") unless new_room_def
-
           first_visit = !player_state["visited_rooms"]&.include?(room_id)
 
           # Update player state
@@ -73,99 +70,7 @@ module ClassicGame
 
           update_player_state(new_state)
 
-          # Generate room description
-          description = generate_room_description(room_id, new_room_def, first_visit)
-
-          success(description)
-        end
-
-        def generate_room_description(room_id, room_def, first_visit)
-          lines = []
-
-          # Room name
-          lines << "=== #{room_def['name']} ==="
-          lines << ""
-
-          # Room description
-          lines << room_def["description"]
-
-          # Show on_enter message if first visit and exists
-          if first_visit && room_def["on_enter"]
-            on_enter = room_def["on_enter"]
-            if on_enter.is_a?(Hash) && on_enter["type"] == "message"
-              lines << ""
-              lines << on_enter["text"]
-            end
-          end
-
-          # List visible items
-          room_state = state.room_state(room_id)
-          visible_items = room_state["items"] || []
-          if visible_items.any?
-            lines << ""
-            item_names = visible_items.map { |item_id| world.dig("items", item_id, "name") || item_id }
-            lines << "You see: #{item_names.join(', ')}"
-          end
-
-          # List NPCs
-          npcs = room_state["npcs"] || []
-          if npcs.any?
-            lines << ""
-            npc_names = npcs.map { |npc_id| world.dig("npcs", npc_id, "name") || npc_id }
-            lines << "Present: #{npc_names.join(', ')}"
-          end
-
-          # List creatures
-          creatures = room_state["creatures"] || []
-          if creatures.any?
-            lines << ""
-            creature_names = creatures.map do |creature_id|
-              world.dig("creatures", creature_id, "name") || creature_id
-            end
-            lines << "Creatures: #{creature_names.join(', ')}"
-          end
-
-          # List exits (filter out hidden unrevealed exits)
-          exits = room_def["exits"] || {}
-          visible_exits = exits.select do |direction, exit_data|
-            if exit_data.is_a?(Hash) && exit_data["hidden"]
-              # Check if revealed
-              state.exit_revealed?(room_id, direction.to_s)
-            else
-              true
-            end
-          end
-
-          if visible_exits.any?
-            lines << ""
-
-            # Check if any exits have descriptive messages to show
-            exit_descriptions = []
-            visible_exits.each do |direction, exit_data|
-              next unless exit_data.is_a?(Hash)
-
-              # Show reveal_msg for revealed hidden exits
-              if exit_data["hidden"] && exit_data["reveal_msg"].present? && state.exit_revealed?(room_id,
-                                                                                                 direction.to_s)
-                exit_descriptions << exit_data["reveal_msg"]
-              end
-
-              # Show unlocked_msg for unlocked exits
-              if exit_data["unlocked_msg"].present? && state.exit_unlocked?(room_id, direction.to_s)
-                exit_descriptions << exit_data["unlocked_msg"]
-              end
-            end
-
-            # Show exit descriptions if any
-            if exit_descriptions.any?
-              exit_descriptions.each { |desc| lines << desc }
-              lines << ""
-            end
-
-            lines << "Exits: #{visible_exits.keys.map { |k| k.to_s.upcase }.join(', ')}"
-          end
-
-          lines.join("\n")
+          success(RoomText.describe(state, room_id, welcome: first_visit))
         end
     end
   end

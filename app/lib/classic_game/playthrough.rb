@@ -25,7 +25,7 @@ module ClassicGame
     end
 
     def intro
-      StartingRoom.describe(@game)
+      RoomText.opening(@game)
     end
 
     def run(command_text)

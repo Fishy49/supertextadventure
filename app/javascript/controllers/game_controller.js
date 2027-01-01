@@ -103,7 +103,6 @@ export default class extends Controller {
       let game_payload = {
         message: {
           game_id: this.idValue,
-          game_user_id: this.userIdValue,
           content: inputText
         }
       }

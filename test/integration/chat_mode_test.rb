@@ -24,6 +24,15 @@ class ChatModeTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the host speaks as the narrator and players as themselves" do
+    log_in_as users(:owner)
+    say @game, "The door creaks."
+    log_in_as users(:player1)
+    say @game, "I run."
+
+    assert_equal [nil, @seat], @game.messages.oldest.map(&:game_user)
+  end
+
   test "health events saved before the fix still show" do
     @game.messages.create!(game_user_id: 0, event_type: "health_change",
                            event_data: { "previous_health" => 12, "game_user_id" => @seat.id })

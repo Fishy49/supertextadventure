@@ -9,7 +9,11 @@ class MessagesController < ApplicationController
   end
 
   def create
-    Message.create(message_params)
+    return head :forbidden if @game_user&.can_message == false
+
+    # Who is speaking comes from the session, never from the form. A host
+    # without a seat has no game_user and speaks as the narrator.
+    @game.messages.create(message_params.merge(game_user: @game_user))
 
     respond_to do |format|
       format.turbo_stream { head :ok }
@@ -24,13 +28,12 @@ class MessagesController < ApplicationController
     end
 
     def require_game_participant
-      return if @game.host?(current_user)
-      return if @game.game_users.exists?(user: current_user)
+      @game_user = @game.game_user(current_user)
 
-      head :forbidden
+      head :forbidden unless @game_user || @game.host?(current_user)
     end
 
     def message_params
-      params.expect(message: %i[game_id game_user_id content])
+      params.expect(message: [:content])
     end
 end

@@ -156,6 +156,40 @@ class SecurityTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
   end
 
+  test "a player always posts as themselves" do
+    game = chat_game
+    ann = game.game_users.create!(user: users(:player1), character_name: "Ann")
+    bob = game.game_users.create!(user: users(:player2), character_name: "Bob")
+    log_in_as users(:player1)
+
+    say game, "as Bob", game_user_id: bob.id
+    say game, "as the narrator", game_user_id: nil
+    say game, "as nobody"
+
+    assert_equal [ann.id], game.messages.distinct.pluck(:game_user_id)
+  end
+
+  test "a muted player cannot post" do
+    game = chat_game
+    game.game_users.create!(user: users(:player1), character_name: "Ann", can_message: false)
+    log_in_as users(:player1)
+
+    assert_no_difference("Message.count") { say game, "let me speak" }
+    assert_response :forbidden
+  end
+
+  test "a player cannot post into a game they are not in" do
+    mine = chat_game
+    mine.game_users.create!(user: users(:player1), character_name: "Ann")
+    theirs = chat_game
+    log_in_as users(:player1)
+
+    post create_message_url(game_id: mine.id), params: { message: { game_id: theirs.id, content: "sneaky" } },
+                                               headers: { "Accept" => "text/vnd.turbo-stream.html" }
+
+    assert_empty theirs.messages
+  end
+
   # ─── CSP headers include Google Fonts allowlist ────────────────────────────
 
   test "CSP header allows Google Fonts" do
@@ -198,4 +232,11 @@ class SecurityTest < ActionDispatch::IntegrationTest
     assert token.active?
     assert_includes SetupToken.active, token
   end
+
+  private
+
+    def chat_game
+      Game.create!(name: "Chat #{SecureRandom.hex(4)}", game_type: "chat", status: "open", max_players: 4,
+                   created_by: users(:owner).id)
+    end
 end

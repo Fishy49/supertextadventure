@@ -43,9 +43,9 @@ class GameUser < ApplicationRecord
 
     def create_health_change_event_message
       game.messages.create(
-        game_user_id: game.created_by,
         event_type: "health_change",
-        event_data: { "previous_health" => current_health_before_last_save, "game_user_id" => id }
+        event_data: { "game_user_id" => id, "previous_health" => current_health_before_last_save,
+                      "current_health" => current_health }
       )
     end
 

@@ -20,10 +20,10 @@
 
 	<% if @message.event_type == "health_change" %>
 		<div class="w-fit text-center px-4 mx-auto mt-[-18px] bg-stone-800">
-			<span class="font-bold"><%= @message.event_data[:game_user].character_name %></span> <%= @message.event_data[:game_user].current_health > @message.event_data[:previous_health] ? "was healed" : "took some damage" %>
+			<span class="font-bold"><%= player&.character_name || "Someone" %></span> <%= health_change.positive? ? "was healed" : "took some damage" %>
 		</div>
 		<div class="flex flex-wrap justify-center w-full gap-x-3">
-			<%= @message.event_data[:game_user].current_health > @message.event_data[:previous_health] ? "Healed by " : "Damaged by " %> <%= @message.event_data[:game_user].current_health - @message.event_data[:previous_health] %>
+			<%= health_change.positive? ? "Healed by" : "Damaged by" %> <%= health_change.abs %>
 		</div>
 	<% end %>
 </div>

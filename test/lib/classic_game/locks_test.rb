@@ -43,6 +43,37 @@ module ClassicGame
       end
     end
 
+    test "an unlock item that needs a target only works on what it unlocks" do
+      unlock = { "type" => "unlock", "requires_target" => true, "sets_flag" => "open", "success_msg" => "Click." }
+      rod = { "type" => "unlock", "requires_target" => true, "sets_flag" => "charged", "success_msg" => "Zap." }
+      hall = { "name" => "Hall", "description" => "Dusty.", "items" => %w[chest rug],
+               "exits" => { "north" => LOCKED.merge("requires_flag" => "open"), "south" => "yard" } }
+      world = build_world(
+        rooms: { "hall" => hall, "yard" => { "name" => "Yard", "description" => "Open.", "exits" => { "north" => "hall" } },
+                 "vault" => { "name" => "Vault", "description" => "Shiny.", "exits" => {} } },
+        items: { "key" => { "name" => "Key", "on_use" => unlock }, "rod" => { "name" => "Rod", "on_use" => rod },
+                 "rug" => { "name" => "Rug" },
+                 "chest" => { "name" => "Chest", "is_container" => true, "locked" => true, "unlock_flag" => "open" } }
+      )
+      start = -> { build_game(world_data: world, player_state: player_state_in("hall", inventory: %w[key rod])) }
+
+      game = start.call
+      assert_equal "Use the Key on what?", play(game, "use key")
+      assert_equal "You can't use that there.", play(game, "use key on banana")
+      assert_equal "You can't use that there.", play(game, "use key on rug")
+      assert_equal "You can't use that there.", play(game, "south", "use key on gate")
+      assert_nil game.get_flag("open")
+
+      assert_equal "Click.", play(game, "north", "use key on gate")
+      assert_includes play(game, "north"), "Vault"
+      assert_equal "Click.", play(start.call, "use key on north")
+      assert_equal "Click.", play(start.call, "use key on chest")
+
+      # Nothing in the world is locked by "charged", so any real thing will do
+      assert_equal "You can't use that there.", play(game = start.call, "use rod on banana")
+      assert_equal "Zap.", play(game, "use rod on rug")
+    end
+
     private
 
       def game_with_exit(exit_def, inventory: [])

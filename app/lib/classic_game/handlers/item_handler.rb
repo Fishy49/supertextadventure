@@ -72,7 +72,9 @@ module ClassicGame
           # First check if using item on an exit (by direction or keyword)
           if modifier
             exit_direction = find_exit_by_keyword_or_direction(modifier)
-            return handle_use_on_exit(item_id, item_def, exit_direction) if exit_direction
+            if exit_direction && !unlocks?(item_def["on_use"], exit_here(exit_direction))
+              return handle_use_on_exit(item_id, item_def, exit_direction)
+            end
           end
 
           # Check if item triggers a dice roll
@@ -89,7 +91,7 @@ module ClassicGame
           # Handle different types of use actions
           case use_action["type"]
           when "unlock"
-            handle_unlock(item_id, item_def, use_action, modifier)
+            handle_unlock(item_def, use_action, modifier)
           when "message"
             success(use_action["text"])
           when "heal"
@@ -108,19 +110,39 @@ module ClassicGame
           find_item(name_or_id, among: (player_state["inventory"] || []) + fixed)
         end
 
-        def handle_unlock(_item_id, item_def, use_action, modifier)
-          required_target = use_action["requires_target"]
-
-          return failure("Use the #{item_def['name']} on what?") if required_target && modifier.nil?
-
-          # Set a global flag to indicate door is unlocked
-          flag_name = use_action["sets_flag"]
-          if flag_name
-            game.set_flag(flag_name, true)
-            return success(use_action["success_msg"] || "You use the #{item_def['name']}.")
+        def handle_unlock(item_def, use_action, modifier)
+          if use_action["requires_target"]
+            return failure("Use the #{item_def['name']} on what?") if modifier.blank?
+            return failure("You can't use that there.") unless unlock_target?(use_action, modifier)
           end
 
+          game.set_flag(use_action["sets_flag"], true) if use_action["sets_flag"]
           success(use_action["success_msg"] || "You use the #{item_def['name']}.")
+        end
+
+        # The target must be here and be what the flag unlocks. A flag that
+        # unlocks no exit or container may be used on anything that is here.
+        def unlock_target?(use_action, name)
+          direction = find_exit_by_keyword_or_direction(name)
+          target = exit_here(direction) if direction
+          target ||= find_item(name).last || find_npc(name).last || find_creature(name).last
+          return false unless target
+
+          unlocks?(use_action, target) || all_locks.none? { |lock| unlocks?(use_action, lock) }
+        end
+
+        def unlocks?(use_action, lock)
+          flag = use_action && use_action["type"] == "unlock" && use_action["sets_flag"]
+          flag.present? && lock.is_a?(Hash) && [lock["requires_flag"], lock["unlock_flag"]].include?(flag)
+        end
+
+        def all_locks
+          exits = world_snapshot["rooms"].values.flat_map { |room| (room["exits"] || {}).values }
+          exits + (world_snapshot["items"] || {}).values
+        end
+
+        def exit_here(direction)
+          current_room_def.dig("exits", direction.to_s)
         end
 
         def handle_heal(item_id, item_def, use_action)
